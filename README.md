@@ -13,6 +13,7 @@
 - Sanitized embedded HTML.
 - Relative local images and remote images in preview. HTML export copies recognized local images into a sibling `_assets` folder, leaves remote image URLs remote, and retains alt text for missing or unsupported local images.
 - Reload while editing, and open links in the system browser.
+- The window title shows the current filename followed by **FeOH.md**.
 
 ## Run
 
@@ -21,6 +22,13 @@ System dependencies (GTK 4.20+ and WebKitGTK 6):
 ```sh
 sudo apt install pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
 cargo run -- README.md
+```
+
+This launches the `feoh` executable. To build it directly:
+
+```sh
+cargo build --release
+./target/release/feoh README.md
 ```
 
 Run without a path to open the file picker:

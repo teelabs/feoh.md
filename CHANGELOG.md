@@ -11,6 +11,12 @@ All notable changes to feoh.md are documented here.
 - HTML export with inline theme CSS, copied local image assets, and the Mermaid runtime as a conditional sibling asset.
 - Initial Linux performance measurements and budgets for typical, large, and Mermaid documents.
 
+### Changed
+
+- Name the executable `feoh`, brand the window `FeOH.md`, and show the open filename in its title.
+- Follow the desktop color-scheme preference for the default theme and update the preview when it changes.
+
 ### Fixed
 
 - Defer the initial file-picker request until the viewer window has been presented.
+- Expand the WebView into the remaining window area so rendered Markdown is visible.

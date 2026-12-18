@@ -12,7 +12,7 @@ use webkit6::prelude::*;
 
 fn main() -> glib::ExitCode {
     let app = gtk::Application::builder()
-        .application_id("org.teelabs.feoh-md")
+        .application_id("org.teelabs.feoh")
         .flags(gio::ApplicationFlags::HANDLES_OPEN)
         .build();
     let launched_at = Instant::now();
@@ -26,9 +26,10 @@ fn main() -> glib::ExitCode {
 }
 
 fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Instant, profile: bool) {
+    let title = window_title(initial.as_deref());
     let window = gtk::ApplicationWindow::builder()
         .application(app)
-        .title("FeOH — Markdown Preview")
+        .title(title)
         .default_width(1000)
         .default_height(760)
         .build();
@@ -49,6 +50,8 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
     root.append(&bar);
     let current: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
     let view = webkit6::WebView::new();
+    view.set_hexpand(true);
+    view.set_vexpand(true);
     let render_started: Rc<RefCell<Option<Instant>>> = Rc::new(RefCell::new(None));
     if profile {
         let render_started = render_started.clone();
@@ -121,17 +124,27 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
     window.set_child(Some(&root));
     let selected_theme: Rc<RefCell<Option<Theme>>> = Rc::new(RefCell::new(None));
     let monitors: Rc<RefCell<Vec<gio::FileMonitor>>> = Rc::new(RefCell::new(Vec::new()));
+    let system_color_scheme = Rc::new(system_color_scheme_settings());
     let render = {
         let view = view.clone();
+        let window = window.clone();
         let current = current.clone();
         let selected_theme = selected_theme.clone();
+        let system_color_scheme = system_color_scheme.clone();
         let monitors = monitors.clone();
         let render_started = render_started.clone();
         move |path: &Path| {
             let render_begin = Instant::now();
             match fs::read_to_string(path).and_then(|md| {
-                render_document(&md, path, resolve_theme(*selected_theme.borrow()))
-                    .map_err(std::io::Error::other)
+                render_document(
+                    &md,
+                    path,
+                    resolve_theme(
+                        *selected_theme.borrow(),
+                        system_color_scheme.as_ref().as_ref(),
+                    ),
+                )
+                .map_err(std::io::Error::other)
             }) {
                 Ok(page) => {
                     let base = path
@@ -152,6 +165,7 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
                         *render_started.borrow_mut() = Some(render_begin);
                     }
                     view.load_html(page.html(), Some(uri.as_str()));
+                    window.set_title(Some(&window_title(Some(path))));
                     *current.borrow_mut() = Some(path.to_path_buf());
                     monitors.borrow_mut().clear();
                     {
@@ -163,6 +177,7 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
                             let current = current.clone();
                             let view = view.clone();
                             let selected_theme = selected_theme.clone();
+                            let system_color_scheme = system_color_scheme.clone();
                             let render_started = render_started.clone();
                             let pending = Rc::new(Cell::new(false));
                             monitor.connect_changed(move |_, file, other_file, _| {
@@ -181,6 +196,7 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
                                     };
                                     let view = view.clone();
                                     let selected_theme = selected_theme.clone();
+                                    let system_color_scheme = system_color_scheme.clone();
                                     let pending = pending.clone();
                                     let render_started = render_started.clone();
                                     let profile = profile;
@@ -193,7 +209,10 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
                                                 && let Ok(page) = render_document(
                                                     &md,
                                                     &source,
-                                                    resolve_theme(*selected_theme.borrow()),
+                                                    resolve_theme(
+                                                        *selected_theme.borrow(),
+                                                        system_color_scheme.as_ref().as_ref(),
+                                                    ),
                                                 )
                                             {
                                                 if profile {
@@ -278,10 +297,24 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
             }
         });
     }
+    if let Some(settings) = system_color_scheme.as_ref().as_ref() {
+        let current = current.clone();
+        let theme = theme.clone();
+        let render = Rc::downgrade(&render);
+        settings.connect_changed(Some("color-scheme"), move |_, _| {
+            if theme.selected() == 0
+                && let Some(path) = current.borrow().clone()
+                && let Some(render) = render.upgrade()
+            {
+                render(&path);
+            }
+        });
+    }
     export.connect_clicked({
         let window = window.clone();
         let current = current.clone();
         let selected_theme = selected_theme.clone();
+        let system_color_scheme = system_color_scheme.clone();
         move |_| {
             let Some(source) = current.borrow().clone() else {
                 return;
@@ -289,12 +322,19 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
             let dialog = gtk::FileDialog::new();
             dialog.set_initial_name(Some("preview.html"));
             let selected_theme = selected_theme.clone();
+            let system_color_scheme = system_color_scheme.clone();
             dialog.save(Some(&window), None::<&gio::Cancellable>, move |result| {
                 if let Ok(file) = result
                     && let Some(output) = file.path()
                     && let Ok(md) = fs::read_to_string(&source)
-                    && let Ok(page) =
-                        render_document(&md, &source, resolve_theme(*selected_theme.borrow()))
+                    && let Ok(page) = render_document(
+                        &md,
+                        &source,
+                        resolve_theme(
+                            *selected_theme.borrow(),
+                            system_color_scheme.as_ref().as_ref(),
+                        ),
+                    )
                     && let Err(e) = page.export_to(&output)
                 {
                     eprintln!("Export failed: {e}");
@@ -312,16 +352,38 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
     }
 }
 
-fn resolve_theme(override_theme: Option<Theme>) -> Theme {
-    override_theme.unwrap_or_else(|| {
-        gtk::Settings::default()
-            .map(|s| {
-                if s.gtk_interface_color_scheme() == gtk::InterfaceColorScheme::Dark {
-                    Theme::Dark
-                } else {
-                    Theme::Light
-                }
-            })
-            .unwrap_or(Theme::Light)
-    })
+fn window_title(path: Option<&Path>) -> String {
+    path.and_then(Path::file_name)
+        .map(|name| format!("{} — FeOH.md", name.to_string_lossy()))
+        .unwrap_or_else(|| "FeOH.md".to_owned())
+}
+
+fn system_color_scheme_settings() -> Option<gio::Settings> {
+    let schema =
+        gio::SettingsSchemaSource::default()?.lookup("org.gnome.desktop.interface", true)?;
+    schema
+        .has_key("color-scheme")
+        .then(|| gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, None))
+}
+
+fn resolve_theme(
+    override_theme: Option<Theme>,
+    system_color_scheme: Option<&gio::Settings>,
+) -> Theme {
+    if let Some(theme) = override_theme {
+        return theme;
+    }
+    if let Some(settings) = system_color_scheme {
+        match settings.string("color-scheme").as_str() {
+            "prefer-dark" => return Theme::Dark,
+            "prefer-light" => return Theme::Light,
+            _ => {}
+        }
+    }
+    gtk::Settings::default()
+        .map(|settings| match settings.gtk_interface_color_scheme() {
+            gtk::InterfaceColorScheme::Dark => Theme::Dark,
+            _ => Theme::Light,
+        })
+        .unwrap_or(Theme::Light)
 }
