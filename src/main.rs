@@ -220,6 +220,9 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
         let window = window.clone();
         let render = render.clone();
         move |_| {
+            if profile {
+                eprintln!("feoh.profile file_dialog_requested");
+            }
             let dialog = gtk::FileDialog::new();
             let filter = gtk::FileFilter::new();
             filter.add_mime_type("text/markdown");
@@ -229,13 +232,21 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
             filters.append(&filter);
             dialog.set_filters(Some(&filters));
             let render = render.clone();
-            dialog.open(Some(&window), None::<&gio::Cancellable>, move |result| {
-                if let Ok(file) = result
-                    && let Some(path) = file.path()
-                {
-                    render(&path);
-                }
-            });
+            dialog.open(
+                Some(&window),
+                None::<&gio::Cancellable>,
+                move |result| match result {
+                    Ok(file) => {
+                        if let Some(path) = file.path() {
+                            render(&path);
+                        }
+                    }
+                    Err(error) if profile => {
+                        eprintln!("feoh.profile file_dialog_error={error}");
+                    }
+                    Err(_) => {}
+                },
+            );
         }
     });
     theme.connect_selected_notify({
@@ -296,7 +307,8 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
     if let Some(path) = initial {
         render(&path);
     } else if needs_picker {
-        open.emit_clicked();
+        let open = open.clone();
+        glib::idle_add_local_once(move || open.emit_clicked());
     }
 }
 
