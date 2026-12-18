@@ -1,9 +1,9 @@
 [package]
 name = "feoh-md"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.92"
-default-run = "feoh-md"
+default-run = "feoh"
 description = "A small Rust Markdown viewer with GitHub-styled rendering"
 
 [features]
@@ -11,7 +11,7 @@ default = ["gui"]
 gui = ["dep:gtk4", "dep:webkit6"]
 
 [[bin]]
-name = "feoh-md"
+name = "feoh"
 path = "src/main.rs"
 required-features = ["gui"]
 
