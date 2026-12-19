@@ -30,7 +30,7 @@ FreeType, libstdc++, zlib, and their image/font transitive dependencies.
 
 | Target | Build | GUI launch and Markdown render | Artifact size | Idle RSS/PSS | System GUI dependencies |
 | --- | --- | --- | --- | --- | --- |
-| Ubuntu 26.10 x86_64 | `cargo check` and optimized release build passed | Passed; captured the app window rendering heading, GFM table, Rust highlighting, relative SVG, Mermaid, and link | 119,655,608 bytes (119.7 MB) | RSS 305,092 kB / PSS 293,393 kB after 40 seconds | No GTK/WebKitGTK; fontconfig, FreeType, libstdc++, zlib, PNG, Brotli |
+| Ubuntu 26.10 x86_64 | `cargo check` and optimized release build passed | Passed; captured the app window rendering heading, GFM table, Rust highlighting, relative SVG, Mermaid, and link | 119,655,608 bytes (119.7 MB) | RSS 305,092 kB / PSS 293,393 kB after 40 seconds | No GTK/WebKitGTK; fontconfig, FreeType, libstdc++, zlib, PNG, Brotli, and a working Vulkan/WGPU driver |
 | Debian x86_64 | Pending | Pending | Pending | Pending | Pending |
 | Linux ARM64 | Pending | Pending | Pending | Pending | Pending |
 | macOS ARM64 | Pending | Pending | Pending | Pending | Pending |
