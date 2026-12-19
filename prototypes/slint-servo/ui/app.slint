@@ -1,0 +1,92 @@
+// Copyright © SixtyFPS GmbH <info@slint.dev>
+// SPDX-License-Identifier: MIT
+
+import { VerticalBox, HorizontalBox, Button, Palette } from "std-widgets.slint";
+import { Webview } from "../src/webview/webview.slint";
+
+export { WebviewLogic } from "../src/webview/webview.slint";
+export { Palette } from "std-widgets.slint";
+
+export component MyApp inherits Window {
+    in property <string> document-title: "Markdown preview";
+    property <bool> is-dark: Palette.color-scheme == ColorScheme.dark;
+    preferred-width: 1180px;
+    preferred-height: 820px;
+    title: "FeOH.md — " + root.document-title;
+    background: root.is-dark ? #0d1117 : #f5f7fb;
+
+    VerticalBox {
+        padding: 0px;
+        spacing: 0px;
+
+        Rectangle {
+            background: root.is-dark ? #161b22 : #ffffff;
+            height: 64px;
+            HorizontalBox {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 12px;
+
+                Rectangle {
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 9px;
+                    background: #24292f;
+                    Text {
+                        text: "F";
+                        color: #ffffff;
+                        font-size: 19px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    text: "FeOH.md";
+                    color: root.is-dark ? #f0f6fc : #24292f;
+                    font-size: 18px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Text {
+                    text: root.document-title;
+                    color: root.is-dark ? #8b949e : #57606a;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+
+        Rectangle {
+            background: root.is-dark ? #30363d : #d8dee8;
+            height: 1px;
+        }
+
+        HorizontalBox {
+            height: 48px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 8px;
+            Button { text: "Back"; clicked => webview.back(); }
+            Button { text: "Forward"; clicked => webview.forward(); }
+            Button { text: "Reload"; clicked => webview.reload(); }
+            Rectangle { horizontal-stretch: 1; }
+            Text {
+                text: "GitHub-style Markdown preview";
+                color: #57606a;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle {
+            background: root.is-dark ? #0d1117 : #f5f7fb;
+            webview := Webview {
+                width: 100%;
+                height: 100%;
+            }
+        }
+    }
+}
