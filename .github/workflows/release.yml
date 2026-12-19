@@ -1,0 +1,87 @@
+name: Linux release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: sudo apt-get update && sudo apt-get install -y pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+      - run: cargo test --all-features
+      - run: cargo build --release
+      - name: Verify tag matches Cargo version
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)"
+          [[ "$GITHUB_REF_NAME" == "v$version" ]] || { echo "Tag $GITHUB_REF_NAME does not match Cargo version $version" >&2; exit 1; }
+      - name: Package tarball
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          dir="feoh-v${version}-linux-x86_64"
+          mkdir -p "dist/${dir}"
+          cp target/release/feoh README.md LICENSE "dist/${dir}/"
+          cp assets/vendor/README.md "dist/${dir}/MERMAID-TINY-NOTICE.md"
+          cp assets/vendor/mermaid-tiny-LICENSE.txt "dist/${dir}/THIRD-PARTY-NOTICES"
+          printf '%s\n' 'Requires GTK 4.20+ and WebKitGTK 6 on the host. Run ./feoh [Markdown-file].' > "dist/${dir}/INSTALL.txt"
+          tar -C dist -czf "dist/${dir}.tar.gz" "$dir"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-tarball
+          path: dist/*.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feoh-binary
+          path: target/release/feoh
+          if-no-files-found: error
+  debian-package:
+    needs: build
+    runs-on: ubuntu-26.04
+    container: debian:forky
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y dpkg-dev libgtk-4-dev libwebkitgtk-6.0-dev
+      - uses: actions/download-artifact@v4
+        with:
+          name: feoh-binary
+          path: incoming
+      - name: Build Debian package
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p pkg/usr/bin pkg/usr/share/applications pkg/DEBIAN
+          install -m 0755 incoming/feoh pkg/usr/bin/feoh
+          install -m 0644 packaging/feoh.md.desktop pkg/usr/share/applications/feoh.md.desktop
+          shlibs="$(dpkg-shlibdeps -O -e pkg/usr/bin/feoh | sed 's/^shlibs:Depends=//; s/libgtk-4-1 ([^)]*)//g; s/libwebkitgtk-6.0-4 ([^)]*)//g; s/, ,/,/g; s/^, //; s/, $//')"
+          printf 'Package: feoh\nVersion: %s\nSection: utils\nPriority: optional\nArchitecture: amd64\nMaintainer: Teelabs\nDescription: GTK Markdown viewer\nDepends: libgtk-4-1 (>= 4.20), libwebkitgtk-6.0-4, %s\n' "$version" "$shlibs" > pkg/DEBIAN/control
+          dpkg-deb --build --root-owner-group pkg "feoh_${version}_amd64.deb"
+          dpkg-deb --info "feoh_${version}_amd64.deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: feoh_*.deb
+          if-no-files-found: error
+  publish:
+    needs: [build, debian-package]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-*
+          path: dist
+          merge-multiple: true
+      - name: Generate checksums
+        run: cd dist && sha256sum feoh-*.tar.gz feoh_*.deb > SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*

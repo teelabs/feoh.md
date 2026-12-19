@@ -1,0 +1,12 @@
+Source: feoh
+Section: utils
+Priority: optional
+Maintainer: Teelabs
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+
+Package: feoh
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: GTK Markdown viewer
+ FeOH is a small Linux desktop Markdown viewer.

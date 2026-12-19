@@ -57,3 +57,11 @@ The MVP will measure cold start, first render, and idle memory on Linux, includi
 - [Rendering stack decision](docs/adr/0001-rendering-stack.md)
 - [Performance baseline and budgets](docs/performance.md)
 - [Changelog](CHANGELOG.md)
+
+## Install a release
+
+Download the x86_64 tarball or Debian package from the [GitHub Releases](https://github.com/teelabs/feoh.md/releases) page. Verify downloads with `sha256sum -c SHA256SUMS`.
+
+The Debian package is built on Debian Forky and requires GTK 4.20 or newer, WebKitGTK 6, and the shared-library ABIs listed by the package. Debian Trixie does not meet the GTK minimum. Debian-derived systems are supported only when they provide these package versions and compatible runtime ABIs; distribution family alone does not guarantee compatibility. Ubuntu 26.04 meets the GTK minimum and provides WebKitGTK 6.
+
+The tarball has no bundled GTK or WebKitGTK libraries. Install those host dependencies through your distribution, extract the archive, and run `./feoh [Markdown-file]`.

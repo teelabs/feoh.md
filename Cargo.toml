@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.92"
 default-run = "feoh"
 description = "A small Rust Markdown viewer with GitHub-styled rendering"
+license = "MIT"
 
 [features]
 default = ["gui"]
