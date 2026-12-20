@@ -278,9 +278,7 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
                 2 => Some(Theme::Dark),
                 _ => None,
             };
-            if let Some(path) = current.borrow().clone() {
-                render(&path);
-            }
+            render_current_path(&current, |path| render(path));
         }
     });
     if let Some(settings) = gtk::Settings::default() {
@@ -289,10 +287,8 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
             let theme = theme.clone();
             let render = render.clone();
             move |_| {
-                if theme.selected() == 0
-                    && let Some(path) = current.borrow().clone()
-                {
-                    render(&path);
+                if theme.selected() == 0 {
+                    render_current_path(&current, |path| render(path));
                 }
             }
         });
@@ -303,10 +299,9 @@ fn build_ui(app: &gtk::Application, initial: Option<PathBuf>, launched_at: Insta
         let render = Rc::downgrade(&render);
         settings.connect_changed(Some("color-scheme"), move |_, _| {
             if theme.selected() == 0
-                && let Some(path) = current.borrow().clone()
                 && let Some(render) = render.upgrade()
             {
-                render(&path);
+                render_current_path(&current, |path| render(path));
             }
         });
     }
@@ -386,4 +381,31 @@ fn resolve_theme(
             _ => Theme::Light,
         })
         .unwrap_or(Theme::Light)
+}
+
+fn render_current_path(current: &RefCell<Option<PathBuf>>, render: impl FnOnce(&Path)) {
+    let path = current.borrow().clone();
+    if let Some(path) = path {
+        render(&path);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::render_current_path;
+    use std::{cell::RefCell, path::PathBuf};
+
+    #[test]
+    fn render_current_path_releases_borrow_before_rendering() {
+        let current = RefCell::new(Some(PathBuf::from("fixture.md")));
+
+        render_current_path(&current, |_| {
+            *current.borrow_mut() = Some(PathBuf::from("updated.md"));
+        });
+
+        assert_eq!(
+            current.borrow().as_deref(),
+            Some(std::path::Path::new("updated.md"))
+        );
+    }
 }

@@ -21,5 +21,6 @@ All notable changes to feoh.md are documented here.
 
 ### Fixed
 
+- Release the current-document borrow before rerendering after a GTK theme change.
 - Defer the initial file-picker request until the viewer window has been presented.
 - Expand the WebView into the remaining window area so rendered Markdown is visible.
