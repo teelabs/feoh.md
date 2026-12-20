@@ -80,6 +80,19 @@ fn sanitizes_script_handlers_and_javascript_links() {
 }
 
 #[test]
+fn leaves_plain_text_less_than_tag_name_unchanged() {
+    let dir = tempfile::tempdir().unwrap();
+    let markdown = "The comparison is 2 <script and less than 3.";
+    let raw_html = comrak::markdown_to_html(markdown, &comrak::Options::default());
+    assert!(raw_html.contains("2 &lt;script and less than 3."));
+    assert!(!raw_html.contains("<script"));
+
+    let page = render_document(markdown, &source_path(dir.path()), Theme::Light).unwrap();
+
+    assert!(page.html().contains("2 &lt;script and less than 3."));
+}
+
+#[test]
 fn renders_code_with_language_highlighting_and_selected_theme() {
     let dir = tempfile::tempdir().unwrap();
     let page = render_document(
