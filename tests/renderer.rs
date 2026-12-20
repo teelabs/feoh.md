@@ -7,6 +7,46 @@ fn source_path(dir: &Path) -> std::path::PathBuf {
 }
 
 #[test]
+fn renders_representative_markdown_fixtures_as_expected_article_html() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in [
+        "commonmark-blocks",
+        "commonmark-inlines",
+        "gfm",
+        "tagfilter",
+        "footnotes",
+        "highlighting",
+        "mermaid",
+    ] {
+        let fixture_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let markdown = fs::read_to_string(fixture_dir.join(format!("{name}.md"))).unwrap();
+        let expected = fs::read_to_string(fixture_dir.join(format!("{name}.html"))).unwrap();
+
+        for (theme, theme_name) in [(Theme::Light, "light"), (Theme::Dark, "dark")] {
+            let page = render_document(&markdown, &source_path(dir.path()), theme).unwrap();
+            let article = page
+                .html()
+                .split_once("<article class=\"markdown-body\">")
+                .unwrap()
+                .1
+                .split_once("</article>")
+                .unwrap()
+                .0;
+            assert!(
+                article.contains(expected.trim()),
+                "{name} did not render the expected article fragment.\nExpected:\n{expected}\nActual:\n{}",
+                article
+            );
+            assert!(
+                page.html()
+                    .contains(&format!("data-theme=\"{theme_name}\""))
+            );
+            assert_eq!(page.has_mermaid(), name == "mermaid");
+        }
+    }
+}
+
+#[test]
 fn renders_gfm_tables_task_lists_and_strikethrough() {
     let dir = tempfile::tempdir().unwrap();
     let page = render_document(
@@ -32,7 +72,8 @@ fn sanitizes_script_handlers_and_javascript_links() {
     .unwrap();
     let html = page.html();
 
-    assert!(!html.contains("window.pwned"));
+    assert!(html.contains("&lt;script&gt;window.pwned = true&lt;/script&gt;"));
+    assert!(!html.contains("<script>"));
     assert!(!html.contains("onerror"));
     assert!(!html.contains("javascript:"));
     assert!(html.contains("bad link"));

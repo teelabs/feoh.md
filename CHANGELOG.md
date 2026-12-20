@@ -6,6 +6,7 @@ All notable changes to feoh.md are documented here.
 
 ### Added
 
+- Add representative CommonMark, GFM, and FeOH renderer fixtures, with GFM tagfilter support that retains HTML sanitization.
 - Add automated Linux release packages and installation documentation.
 
 - Initial Linux GTK4/WebKitGTK desktop viewer with command-line and file-picker opening, live reload, and external-link handling.
