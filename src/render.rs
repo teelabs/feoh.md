@@ -17,6 +17,61 @@ const GITHUB_DARK: &str = include_str!("../assets/github-dark.css");
 const MERMAID: &str = include_str!("../assets/mermaid.tiny.min.js");
 static SYNTAX_ADAPTER: OnceLock<SyntectAdapter> = OnceLock::new();
 
+// GFM tagfilter escapes the opening angle bracket on these raw HTML tags.
+const GFM_TAGFILTER_TAGS: [&str; 9] = [
+    "title",
+    "textarea",
+    "style",
+    "xmp",
+    "iframe",
+    "noembed",
+    "noframes",
+    "script",
+    "plaintext",
+];
+
+fn apply_gfm_tagfilter(html: &str) -> String {
+    let mut output = String::with_capacity(html.len());
+    let mut cursor = 0;
+    let bytes = html.as_bytes();
+
+    while let Some(relative_start) = html[cursor..].find('<') {
+        let start = cursor + relative_start;
+        output.push_str(&html[cursor..start]);
+
+        let mut name_start = start + 1;
+        if bytes.get(name_start) == Some(&b'/') {
+            name_start += 1;
+        }
+        let mut name_end = name_start;
+        while bytes.get(name_end).is_some_and(u8::is_ascii_alphabetic) {
+            name_end += 1;
+        }
+
+        let tag_name = &html[name_start..name_end];
+        let delimiter = bytes.get(name_end).copied();
+        let is_tagfilter_tag = GFM_TAGFILTER_TAGS
+            .iter()
+            .any(|tag| tag.eq_ignore_ascii_case(tag_name));
+        let has_tag_delimiter = delimiter.is_some_and(|byte| {
+            byte.is_ascii_whitespace()
+                || byte == b'>'
+                || (byte == b'/' && bytes.get(name_end + 1) == Some(&b'>'))
+        });
+
+        if is_tagfilter_tag && has_tag_delimiter {
+            output.push_str("&lt;");
+        } else {
+            output.push('<');
+        }
+
+        cursor = start + 1;
+    }
+
+    output.push_str(&html[cursor..]);
+    output
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Theme {
     Light,
@@ -320,6 +375,7 @@ pub fn render_document(
     } else {
         markdown_to_html(markdown, &options)
     };
+    let raw = apply_gfm_tagfilter(&raw);
     let mut sanitizer = ammonia::Builder::default();
     sanitizer.add_tags(["input"]);
     sanitizer.add_tag_attributes("input", ["type", "checked", "disabled"]);
