@@ -16,7 +16,9 @@ The prototype writes the rendered page to a temporary HTML file and keeps that
 file alive while Servo is running. The renderer's `<base>` URL continues to
 point at the Markdown file's directory, so relative local image links resolve.
 Light and dark HTML are both rendered; the Slint color scheme selects which
-page Servo displays.
+page Servo displays. Use Open or Ctrl+O to load another Markdown file, choose
+System, Light, or Dark from the theme selector, and open Export or press Ctrl+X
+to save the current document as HTML.
 
 Links using `file:` remain in the preview; other navigations are handed to the
 system browser.

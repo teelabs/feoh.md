@@ -13,7 +13,7 @@ resolver = "3"
 
 [package]
 name = "feoh-slint-servo"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["Teelabs"]
 edition = "2024"
 rust-version = "1.95"
@@ -34,6 +34,7 @@ path = "src/main.rs"
 [dependencies]
 feoh-md = { path = "../..", default-features = false }
 open = "5.3"
+rfd = "0.18.0"
 tempfile = "3.24"
 gl = "0.14.0"
 url = "2.5.7"

@@ -15,6 +15,9 @@ export global WebviewLogic {
     callback back();
     callback forward();
     callback reload();
+    callback open_file();
+    callback export_html();
+    in-out property <int> export-menu-request: 0;
 
     in property <image> web_content;
     in-out property <string> current_url;

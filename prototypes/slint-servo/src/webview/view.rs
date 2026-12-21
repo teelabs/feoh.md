@@ -1,6 +1,7 @@
 // Copyright © SixtyFPS GmbH <info@slint.dev>
 // SPDX-License-Identifier: MIT
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use smol::channel;
@@ -9,12 +10,12 @@ use winit::dpi::PhysicalSize;
 
 use euclid::Scale;
 
-use slint::{ComponentHandle, SharedString, language::ColorScheme};
+use slint::{ComponentHandle, language::ColorScheme};
 
 use servo::{Servo, ServoBuilder, Theme, WebViewBuilder};
 
 use crate::{
-    MyApp, Palette, WebviewLogic,
+    CurrentDocument, MyApp, Palette, WebviewLogic,
     webview::{AppDelegate, ServoRenderingAdapter, SlintServoAdapter, Waker, WebViewEvents},
 };
 
@@ -62,8 +63,7 @@ impl WebView {
     /// - Servo event loop task cannot be spawned
     pub fn initialize(
         app: MyApp,
-        light_url: SharedString,
-        dark_url: SharedString,
+        document: Rc<RefCell<CurrentDocument>>,
         device: slint::wgpu_30::wgpu::Device,
         queue: slint::wgpu_30::wgpu::Queue,
     ) {
@@ -85,8 +85,7 @@ impl WebView {
 
         Self::init_webview(
             &app,
-            light_url.clone(),
-            dark_url.clone(),
+            document.clone(),
             state.clone(),
             servo,
             rendering_adapter,
@@ -94,7 +93,7 @@ impl WebView {
 
         Self::spin_servo_event_loop(adapter.clone());
 
-        WebViewEvents::install(&app, adapter.clone(), light_url, dark_url);
+        WebViewEvents::install(&app, adapter.clone(), document);
     }
 
     /// Initializes the rendering adapter based on platform capabilities.
@@ -162,20 +161,20 @@ impl WebView {
     /// * `rendering_adapter` - The rendering backend
     fn init_webview(
         app: &MyApp,
-        light_url: SharedString,
-        dark_url: SharedString,
+        document: Rc<RefCell<CurrentDocument>>,
         adapter: Rc<SlintServoAdapter>,
         servo: Servo,
         rendering_adapter: Rc<Box<dyn ServoRenderingAdapter>>,
     ) {
         let color_scheme = app.global::<Palette>().get_color_scheme();
+        let document = document.borrow();
         let initial_url = if color_scheme == ColorScheme::Dark {
-            dark_url
+            document.dark_url.clone()
         } else {
-            light_url
+            document.light_url.clone()
         };
         app.global::<WebviewLogic>()
-            .set_current_url(initial_url.clone());
+            .set_current_url(initial_url.clone().into());
 
         let url = Url::parse(&initial_url).expect("Failed to parse url");
 

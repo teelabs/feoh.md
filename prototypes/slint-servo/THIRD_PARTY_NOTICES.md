@@ -16,6 +16,12 @@ Servo browser engine, version 0.7.0, is licensed under MPL-2.0:
 
 <https://github.com/servo/servo>
 
+## Rusty File Dialog
+
+The file picker uses `rfd` 0.18.0, licensed under MIT:
+
+<https://github.com/PolyMeilex/rfd>
+
 ## FeOH
 
 FeOH project code is licensed under MIT. The root project license applies to

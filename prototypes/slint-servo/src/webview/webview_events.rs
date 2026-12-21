@@ -1,7 +1,7 @@
 // Copyright © SixtyFPS GmbH <info@slint.dev>
 // SPDX-License-Identifier: MIT
 
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc};
 
 use winit::dpi::PhysicalSize;
 
@@ -12,7 +12,9 @@ use url::Url;
 
 use servo::{DevicePixel, DevicePoint, DeviceVector2D, Scroll, Theme};
 
-use crate::{MyApp, WebviewLogic, webview::SlintServoAdapter};
+use crate::{
+    CurrentDocument, MyApp, Palette, WebviewLogic, load_document, webview::SlintServoAdapter,
+};
 
 use super::adapter::upgrade_adapter;
 use super::events_utils::{
@@ -29,16 +31,16 @@ impl<'a> WebViewEvents<'a> {
     pub fn install(
         app: &'a MyApp,
         adapter: Rc<SlintServoAdapter>,
-        light_url: slint::SharedString,
-        dark_url: slint::SharedString,
+        document: Rc<RefCell<CurrentDocument>>,
     ) {
         let instance = Self { app, adapter };
         instance.on_url();
-        instance.on_theme(light_url, dark_url);
+        instance.on_theme(document.clone());
         instance.on_resize();
         instance.on_scroll();
         instance.on_buttons();
         instance.on_pointer();
+        instance.on_file_controls(document.clone());
         instance.on_key_event();
     }
 
@@ -52,7 +54,7 @@ impl<'a> WebViewEvents<'a> {
         });
     }
 
-    fn on_theme(&self, light_url: slint::SharedString, dark_url: slint::SharedString) {
+    fn on_theme(&self, document: Rc<RefCell<CurrentDocument>>) {
         let adapter_weak = Rc::downgrade(&self.adapter);
         self.app
             .global::<WebviewLogic>()
@@ -65,13 +67,11 @@ impl<'a> WebViewEvents<'a> {
                 let adapter = upgrade_adapter(&adapter_weak);
                 let webview = adapter.webview();
                 let html_url = if color_scheme == ColorScheme::Dark {
-                    dark_url.clone()
+                    document.borrow().dark_url.clone()
                 } else {
-                    light_url.clone()
+                    document.borrow().light_url.clone()
                 };
                 webview.load(Url::parse(&html_url).expect("invalid rendered HTML URL"));
-                // Theme not updating until mouse move over it
-                // https://github.com/servo/servo/issues/40268
                 webview.notify_theme_change(theme);
             });
     }
@@ -157,13 +157,159 @@ impl<'a> WebViewEvents<'a> {
 
     fn on_key_event(&self) {
         let adapter_weak = Rc::downgrade(&self.adapter);
+        let app_weak = self.app.as_weak();
         self.app
             .global::<WebviewLogic>()
             .on_key_event(move |event, is_pressed| {
+                if let Some(shortcut) = app_shortcut(event.text.as_str(), event.modifiers.control) {
+                    if is_pressed && let Some(app) = app_weak.upgrade() {
+                        let global = app.global::<WebviewLogic>();
+                        match shortcut {
+                            AppShortcut::OpenFile => global.invoke_open_file(),
+                            AppShortcut::ShowExportMenu => global.set_export_menu_request(
+                                global.get_export_menu_request().wrapping_add(1),
+                            ),
+                        }
+                    }
+                    return;
+                }
                 let adapter = upgrade_adapter(&adapter_weak);
                 let webview = adapter.webview();
                 let input_event = convert_slint_key_event_to_servo_input_event(&event, is_pressed);
                 webview.notify_input_event(input_event);
             });
+    }
+
+    fn on_file_controls(&self, document: Rc<RefCell<CurrentDocument>>) {
+        let app_weak = self.app.as_weak();
+        let adapter_weak = Rc::downgrade(&self.adapter);
+        let document_for_open = document.clone();
+        self.app.global::<WebviewLogic>().on_open_file(move || {
+            let app_weak = app_weak.clone();
+            let adapter_weak = adapter_weak.clone();
+            let document = document_for_open.clone();
+            slint::spawn_local(async move {
+                let Some(file) = rfd::AsyncFileDialog::new()
+                    .set_title("Open Markdown file")
+                    .add_filter("Markdown", &["md", "markdown"])
+                    .pick_file()
+                    .await
+                else {
+                    return;
+                };
+                let path = file.path().to_path_buf();
+                let markdown = match std::fs::read_to_string(&path) {
+                    Ok(markdown) => markdown,
+                    Err(error) => {
+                        eprintln!("Could not read {}: {error}", path.display());
+                        return;
+                    }
+                };
+                let rendered = match load_document(&path, markdown.clone()) {
+                    Ok(rendered) => rendered,
+                    Err(error) => {
+                        eprintln!("Could not render {}: {error}", path.display());
+                        return;
+                    }
+                };
+                let Some(app) = app_weak.upgrade() else {
+                    return;
+                };
+                let scheme = app.global::<Palette>().get_color_scheme();
+                let (url, theme) = if scheme == ColorScheme::Dark {
+                    (rendered.dark_url.clone(), servo::Theme::Dark)
+                } else {
+                    (rendered.light_url.clone(), servo::Theme::Light)
+                };
+                *document.borrow_mut() = rendered;
+                let title = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("Markdown preview");
+                app.set_document_title(title.into());
+                app.global::<WebviewLogic>()
+                    .set_current_url(url.clone().into());
+                let adapter = upgrade_adapter(&adapter_weak);
+                let webview = adapter.webview();
+                webview.load(Url::parse(&url).expect("invalid rendered HTML URL"));
+                webview.notify_theme_change(theme);
+            })
+            .expect("Failed to spawn Markdown file picker");
+        });
+
+        let app_weak = self.app.as_weak();
+        self.app.global::<WebviewLogic>().on_export_html(move || {
+            let document = document.clone();
+            let scheme = app_weak
+                .upgrade()
+                .map(|app| app.global::<Palette>().get_color_scheme())
+                .unwrap_or(ColorScheme::Unknown);
+            let theme = if scheme == ColorScheme::Dark {
+                feoh_md::Theme::Dark
+            } else {
+                feoh_md::Theme::Light
+            };
+            slint::spawn_local(async move {
+                let (source_path, markdown) = {
+                    let document = document.borrow();
+                    (document.path.clone(), document.markdown.clone())
+                };
+                let output_name = source_path
+                    .file_stem()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("markdown")
+                    .to_owned()
+                    + ".html";
+                let Some(file) = rfd::AsyncFileDialog::new()
+                    .set_title("Export HTML")
+                    .add_filter("HTML document", &["html"])
+                    .set_file_name(output_name)
+                    .save_file()
+                    .await
+                else {
+                    return;
+                };
+                match feoh_md::render_document(&markdown, &source_path, theme)
+                    .and_then(|page| page.export_to(file.path()))
+                {
+                    Ok(()) => {}
+                    Err(error) => eprintln!("Could not export HTML: {error}"),
+                }
+            })
+            .expect("Failed to spawn HTML export dialog");
+        });
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AppShortcut {
+    OpenFile,
+    ShowExportMenu,
+}
+
+fn app_shortcut(text: &str, control: bool) -> Option<AppShortcut> {
+    if !control {
+        return None;
+    }
+    if text.eq_ignore_ascii_case("o") {
+        Some(AppShortcut::OpenFile)
+    } else if text.eq_ignore_ascii_case("x") {
+        Some(AppShortcut::ShowExportMenu)
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AppShortcut, app_shortcut};
+
+    #[test]
+    fn app_shortcuts_require_control_and_match_case_insensitively() {
+        assert_eq!(app_shortcut("o", true), Some(AppShortcut::OpenFile));
+        assert_eq!(app_shortcut("O", true), Some(AppShortcut::OpenFile));
+        assert_eq!(app_shortcut("x", true), Some(AppShortcut::ShowExportMenu));
+        assert_eq!(app_shortcut("x", false), None);
+        assert_eq!(app_shortcut("q", true), None);
     }
 }
