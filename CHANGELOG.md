@@ -21,12 +21,14 @@ All notable changes to feoh.md are documented here.
 
 ### Changed
 
+- Match the Slint/Servo shell to the approved Focus Stage layout, with system-driven shell colors, compact segmented settings, and a blank footer.
 - Apply the System appearance consistently from first launch across the Slint shell and Servo preview.
 - Name the executable `feoh`, brand the window `FeOH.md`, and show the open filename in its title.
 - Follow the desktop color-scheme preference for the default theme and update the preview when it changes.
 
 ### Fixed
 
+- Keep the renderer copy control fixed in size and alignment, with copied feedback matching the active shell's TOC selection.
 - Keep plain and highlighted code blocks visible across Slint/Servo themes, with readable surfaces in the preview and export.
 - Fix ordered-list numbering in the Slint/Servo prototype and cover multi-item lists with non-default starts.
 

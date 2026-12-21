@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use slint::ComponentHandle;
 
-use crate::settings::{Settings, ThemeChoice, TocSide};
+use crate::settings::{Settings, TocSide};
 use crate::webview::WebView;
 use feoh_md::ButtonMode;
 
@@ -195,14 +195,7 @@ fn run(document: CurrentDocument, settings: Settings) {
     });
     app.set_zoom_percent(100);
     app.global::<Palette>()
-        .set_color_scheme(match settings.theme {
-            ThemeChoice::System => slint::language::ColorScheme::Unknown,
-            ThemeChoice::GitHubDark
-            | ThemeChoice::GitLabDark
-            | ThemeChoice::VsCodeDark
-            | ThemeChoice::ObsidianDark => slint::language::ColorScheme::Dark,
-            _ => slint::language::ColorScheme::Light,
-        });
+        .set_color_scheme(slint::language::ColorScheme::Unknown);
     set_toc_headings(&app, &document.headings);
 
     let document = Rc::new(RefCell::new(document));
