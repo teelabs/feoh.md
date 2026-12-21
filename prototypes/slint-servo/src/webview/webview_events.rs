@@ -13,7 +13,9 @@ use url::Url;
 use servo::{DevicePixel, DevicePoint, DeviceVector2D, Scroll, Theme};
 
 use crate::{
-    CurrentDocument, MyApp, Palette, WebviewLogic, load_document, webview::SlintServoAdapter,
+    CurrentDocument, MyApp, Palette, WebviewLogic, load_document_with_theme, set_toc_headings,
+    settings::{Settings, ThemeChoice, TocSide, button_mode_from_index},
+    webview::SlintServoAdapter,
 };
 
 use super::adapter::upgrade_adapter;
@@ -32,15 +34,17 @@ impl<'a> WebViewEvents<'a> {
         app: &'a MyApp,
         adapter: Rc<SlintServoAdapter>,
         document: Rc<RefCell<CurrentDocument>>,
+        settings: Rc<RefCell<Settings>>,
     ) {
         let instance = Self { app, adapter };
         instance.on_url();
-        instance.on_theme(document.clone());
+        instance.on_theme(document.clone(), settings.clone());
         instance.on_resize();
         instance.on_scroll();
         instance.on_buttons();
         instance.on_pointer();
-        instance.on_file_controls(document.clone());
+        instance.on_file_controls(document.clone(), settings.clone());
+        instance.on_settings(document, settings);
         instance.on_key_event();
     }
 
@@ -54,25 +58,102 @@ impl<'a> WebViewEvents<'a> {
         });
     }
 
-    fn on_theme(&self, document: Rc<RefCell<CurrentDocument>>) {
+    fn on_theme(&self, document: Rc<RefCell<CurrentDocument>>, settings: Rc<RefCell<Settings>>) {
+        let app_weak = self.app.as_weak();
         let adapter_weak = Rc::downgrade(&self.adapter);
         self.app
             .global::<WebviewLogic>()
             .on_theme(move |color_scheme| {
-                let theme = if color_scheme == ColorScheme::Dark {
-                    Theme::Dark
-                } else {
-                    Theme::Light
+                let Some(app) = app_weak.upgrade() else {
+                    return;
                 };
                 let adapter = upgrade_adapter(&adapter_weak);
-                let webview = adapter.webview();
-                let html_url = if color_scheme == ColorScheme::Dark {
-                    document.borrow().dark_url.clone()
-                } else {
-                    document.borrow().light_url.clone()
+                refresh_document(&app, &adapter, &document, &settings, color_scheme);
+            });
+    }
+
+    fn on_settings(&self, document: Rc<RefCell<CurrentDocument>>, settings: Rc<RefCell<Settings>>) {
+        let app_weak = self.app.as_weak();
+        let adapter_weak = Rc::downgrade(&self.adapter);
+        let settings_for_theme = settings.clone();
+        let document_for_theme = document.clone();
+        self.app
+            .global::<WebviewLogic>()
+            .on_theme_choice(move |theme_index| {
+                let Some(app) = app_weak.upgrade() else {
+                    return;
                 };
-                webview.load(Url::parse(&html_url).expect("invalid rendered HTML URL"));
-                webview.notify_theme_change(theme);
+                settings_for_theme.borrow_mut().theme = ThemeChoice::from_index(theme_index);
+                save_settings(&settings_for_theme);
+                let choice = settings_for_theme.borrow().theme;
+                app.global::<Palette>().set_color_scheme(match choice {
+                    ThemeChoice::System => ColorScheme::Unknown,
+                    ThemeChoice::GitHubDark
+                    | ThemeChoice::GitLabDark
+                    | ThemeChoice::VsCodeDark
+                    | ThemeChoice::ObsidianDark => ColorScheme::Dark,
+                    _ => ColorScheme::Light,
+                });
+                let color_scheme = app.global::<Palette>().get_color_scheme();
+                let adapter = upgrade_adapter(&adapter_weak);
+                refresh_document(
+                    &app,
+                    &adapter,
+                    &document_for_theme,
+                    &settings_for_theme,
+                    color_scheme,
+                );
+            });
+
+        let app_weak = self.app.as_weak();
+        let adapter_weak = Rc::downgrade(&self.adapter);
+        self.app
+            .global::<WebviewLogic>()
+            .on_settings_changed(move |visible, side, button_mode| {
+                let Some(app) = app_weak.upgrade() else {
+                    return;
+                };
+                {
+                    let mut settings = settings.borrow_mut();
+                    settings.toc_visible = visible;
+                    settings.toc_side = if side == 1 {
+                        TocSide::Right
+                    } else {
+                        TocSide::Left
+                    };
+                    settings.button_mode = button_mode_from_index(button_mode);
+                }
+                save_settings(&settings);
+                let adapter = upgrade_adapter(&adapter_weak);
+                refresh_document(
+                    &app,
+                    &adapter,
+                    &document,
+                    &settings,
+                    app.global::<Palette>().get_color_scheme(),
+                );
+            });
+
+        let adapter_weak = Rc::downgrade(&self.adapter);
+        self.app
+            .global::<WebviewLogic>()
+            .on_zoom_changed(move |zoom_percent| {
+                let adapter = upgrade_adapter(&adapter_weak);
+                adapter
+                    .webview()
+                    .set_page_zoom((zoom_percent as f32 / 100.0).clamp(0.5, 2.0));
+            });
+
+        let adapter_weak = Rc::downgrade(&self.adapter);
+        self.app
+            .global::<WebviewLogic>()
+            .on_navigate_to_heading(move |id| {
+                let adapter = upgrade_adapter(&adapter_weak);
+                let escaped = id.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\r', "\\r");
+                adapter.webview().evaluate_javascript(
+                    format!("document.getElementById(\"{escaped}\")?.scrollIntoView({{block:'start',behavior:'smooth'}});"),
+                    |_| {},
+                );
             });
     }
 
@@ -180,14 +261,20 @@ impl<'a> WebViewEvents<'a> {
             });
     }
 
-    fn on_file_controls(&self, document: Rc<RefCell<CurrentDocument>>) {
+    fn on_file_controls(
+        &self,
+        document: Rc<RefCell<CurrentDocument>>,
+        settings: Rc<RefCell<Settings>>,
+    ) {
         let app_weak = self.app.as_weak();
         let adapter_weak = Rc::downgrade(&self.adapter);
         let document_for_open = document.clone();
+        let settings_for_open = settings.clone();
         self.app.global::<WebviewLogic>().on_open_file(move || {
             let app_weak = app_weak.clone();
             let adapter_weak = adapter_weak.clone();
             let document = document_for_open.clone();
+            let settings = settings_for_open.clone();
             slint::spawn_local(async move {
                 let Some(file) = rfd::AsyncFileDialog::new()
                     .set_title("Open Markdown file")
@@ -205,7 +292,20 @@ impl<'a> WebViewEvents<'a> {
                         return;
                     }
                 };
-                let rendered = match load_document(&path, markdown.clone()) {
+                let scheme = app_weak
+                    .upgrade()
+                    .map(|app| app.global::<Palette>().get_color_scheme())
+                    .unwrap_or(ColorScheme::Unknown);
+                let settings_snapshot = *settings.borrow();
+                let render_theme = settings_snapshot
+                    .theme
+                    .render_theme(scheme == ColorScheme::Dark);
+                let rendered = match load_document_with_theme(
+                    &path,
+                    markdown.clone(),
+                    render_theme,
+                    settings_snapshot.button_mode,
+                ) {
                     Ok(rendered) => rendered,
                     Err(error) => {
                         eprintln!("Could not render {}: {error}", path.display());
@@ -215,12 +315,13 @@ impl<'a> WebViewEvents<'a> {
                 let Some(app) = app_weak.upgrade() else {
                     return;
                 };
-                let scheme = app.global::<Palette>().get_color_scheme();
-                let (url, theme) = if scheme == ColorScheme::Dark {
-                    (rendered.dark_url.clone(), servo::Theme::Dark)
+                let url = rendered.url.clone();
+                let theme = if rendered.theme.is_dark() {
+                    servo::Theme::Dark
                 } else {
-                    (rendered.light_url.clone(), servo::Theme::Light)
+                    servo::Theme::Light
                 };
+                set_toc_headings(&app, &rendered.headings);
                 *document.borrow_mut() = rendered;
                 let title = path
                     .file_name()
@@ -233,6 +334,8 @@ impl<'a> WebViewEvents<'a> {
                 let webview = adapter.webview();
                 webview.load(Url::parse(&url).expect("invalid rendered HTML URL"));
                 webview.notify_theme_change(theme);
+                app.set_zoom_percent(100);
+                webview.set_page_zoom(1.0);
             })
             .expect("Failed to spawn Markdown file picker");
         });
@@ -240,15 +343,15 @@ impl<'a> WebViewEvents<'a> {
         let app_weak = self.app.as_weak();
         self.app.global::<WebviewLogic>().on_export_html(move || {
             let document = document.clone();
+            let settings = settings.clone();
             let scheme = app_weak
                 .upgrade()
                 .map(|app| app.global::<Palette>().get_color_scheme())
                 .unwrap_or(ColorScheme::Unknown);
-            let theme = if scheme == ColorScheme::Dark {
-                feoh_md::Theme::Dark
-            } else {
-                feoh_md::Theme::Light
-            };
+            let settings_snapshot = *settings.borrow();
+            let theme = settings_snapshot
+                .theme
+                .render_theme(scheme == ColorScheme::Dark);
             slint::spawn_local(async move {
                 let (source_path, markdown) = {
                     let document = document.borrow();
@@ -269,8 +372,17 @@ impl<'a> WebViewEvents<'a> {
                 else {
                     return;
                 };
-                match feoh_md::render_document(&markdown, &source_path, theme)
-                    .and_then(|page| page.export_to(file.path()))
+                match feoh_md::render_document_with_options(
+                    &markdown,
+                    &source_path,
+                    feoh_md::RenderOptions {
+                        theme,
+                        heading_ids: true,
+                        copy_controls: true,
+                        button_mode: settings_snapshot.button_mode,
+                    },
+                )
+                .and_then(|page| page.export_to(file.path()))
                 {
                     Ok(()) => {}
                     Err(error) => eprintln!("Could not export HTML: {error}"),
@@ -279,6 +391,48 @@ impl<'a> WebViewEvents<'a> {
             .expect("Failed to spawn HTML export dialog");
         });
     }
+}
+
+fn save_settings(settings: &Rc<RefCell<Settings>>) {
+    if let Err(error) = settings.borrow().save() {
+        eprintln!("Could not save viewer settings: {error}");
+    }
+}
+
+fn refresh_document(
+    app: &MyApp,
+    adapter: &Rc<SlintServoAdapter>,
+    document: &Rc<RefCell<CurrentDocument>>,
+    settings: &Rc<RefCell<Settings>>,
+    color_scheme: ColorScheme,
+) {
+    let (theme, button_mode) = {
+        let settings = settings.borrow();
+        (
+            settings
+                .theme
+                .render_theme(color_scheme == ColorScheme::Dark),
+            settings.button_mode,
+        )
+    };
+    let (url, headings) = {
+        let mut document = document.borrow_mut();
+        if let Err(error) = document.rerender(theme, button_mode) {
+            eprintln!("Could not update Markdown rendering: {error}");
+            return;
+        }
+        (document.url.clone(), document.headings.clone())
+    };
+    set_toc_headings(app, &headings);
+    app.global::<WebviewLogic>()
+        .set_current_url(url.clone().into());
+    let webview = adapter.webview();
+    webview.load(Url::parse(&url).expect("invalid rendered HTML URL"));
+    webview.notify_theme_change(if theme.is_dark() {
+        Theme::Dark
+    } else {
+        Theme::Light
+    });
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

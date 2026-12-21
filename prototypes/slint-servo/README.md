@@ -12,13 +12,20 @@ From the repository root:
 cargo run --release --manifest-path prototypes/slint-servo/Cargo.toml -- prototypes/slint-servo/examples/preview-sample.md
 ```
 
-The prototype writes the rendered page to a temporary HTML file and keeps that
-file alive while Servo is running. The renderer's `<base>` URL continues to
+The prototype writes the selected rendered page to a temporary HTML file and
+keeps it alive while Servo is running. The renderer's `<base>` URL continues to
 point at the Markdown file's directory, so relative local image links resolve.
-Light and dark HTML are both rendered; the Slint color scheme selects which
-page Servo displays. Use Open or Ctrl+O to load another Markdown file, choose
-System, Light, or Dark from the theme selector, and open Export or press Ctrl+X
-to save the current document as HTML.
+Use Open or Ctrl+O to load another Markdown file. The theme selector includes
+System, GitHub Light/Dark, GitLab Light/Dark, VS Code Markdown Preview
+Light/Dark, and Obsidian's built-in Light/Dark appearance. Export or Ctrl+X
+opens the HTML export menu.
+
+The header has zoom out, reset to 100%, and zoom in controls. Settings lets you
+show or hide the H1–H6 table of contents, move it to either side, and choose
+Icons + text, Icons only, or Text only for controls. These preferences persist
+between launches. Opening a file and starting the app both reset zoom to 100%.
+Code blocks and Mermaid source have copy controls in the preview and exported
+HTML.
 
 Links using `file:` remain in the preview; other navigations are handed to the
 system browser.

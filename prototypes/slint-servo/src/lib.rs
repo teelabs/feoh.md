@@ -1,6 +1,7 @@
 // Copyright © SixtyFPS GmbH <info@slint.dev>
 // SPDX-License-Identifier: MIT
 
+mod settings;
 pub mod webview;
 
 #[cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))]
@@ -16,7 +17,9 @@ use std::rc::Rc;
 
 use slint::ComponentHandle;
 
+use crate::settings::{Settings, ThemeChoice, TocSide};
 use crate::webview::WebView;
+use feoh_md::ButtonMode;
 
 slint::include_modules!();
 
@@ -69,42 +72,90 @@ pub fn main() {
         eprintln!("Could not read {}: {error}", markdown_path.display());
         std::process::exit(1);
     });
-    let document = load_document(markdown_path, markdown).unwrap_or_else(|error| {
-        eprintln!("Could not render {}: {error}", markdown_path.display());
-        std::process::exit(1);
-    });
-    run(document);
+    let settings = Settings::load();
+    let theme = settings.theme.render_theme(false);
+    let document = load_document_with_theme(markdown_path, markdown, theme, settings.button_mode)
+        .unwrap_or_else(|error| {
+            eprintln!("Could not render {}: {error}", markdown_path.display());
+            std::process::exit(1);
+        });
+    run(document, settings);
 }
 
 pub struct CurrentDocument {
     pub path: PathBuf,
     pub markdown: String,
-    pub light_url: String,
-    pub dark_url: String,
-    _light_html: tempfile::NamedTempFile,
-    _dark_html: tempfile::NamedTempFile,
+    pub url: String,
+    pub headings: Vec<feoh_md::RenderHeading>,
+    pub theme: feoh_md::RenderTheme,
+    pub button_mode: ButtonMode,
+    _html: tempfile::NamedTempFile,
+}
+
+impl CurrentDocument {
+    pub fn rerender(
+        &mut self,
+        theme: feoh_md::RenderTheme,
+        button_mode: ButtonMode,
+    ) -> Result<(), String> {
+        if self.theme == theme && self.button_mode == button_mode {
+            return Ok(());
+        }
+        let (html, url, headings) = render_to_temp(&self.path, &self.markdown, theme, button_mode)?;
+        self.url = url;
+        self.headings = headings;
+        self.theme = theme;
+        self.button_mode = button_mode;
+        self._html = html;
+        Ok(())
+    }
 }
 
 pub fn load_document(path: &Path, markdown: String) -> Result<CurrentDocument, String> {
-    let (light_html, light_url) = render_to_temp(path, &markdown, feoh_md::Theme::Light)?;
-    let (dark_html, dark_url) = render_to_temp(path, &markdown, feoh_md::Theme::Dark)?;
+    load_document_with_theme(
+        path,
+        markdown,
+        feoh_md::RenderTheme::GitHubLight,
+        ButtonMode::IconsAndText,
+    )
+}
+
+pub fn load_document_with_theme(
+    path: &Path,
+    markdown: String,
+    theme: feoh_md::RenderTheme,
+    button_mode: ButtonMode,
+) -> Result<CurrentDocument, String> {
+    let (html, url, headings) = render_to_temp(path, &markdown, theme, button_mode)?;
     Ok(CurrentDocument {
         path: path.to_path_buf(),
         markdown,
-        light_url,
-        dark_url,
-        _light_html: light_html,
-        _dark_html: dark_html,
+        url,
+        headings,
+        theme,
+        button_mode,
+        _html: html,
     })
 }
 
 fn render_to_temp(
     markdown_path: &Path,
     markdown: &str,
-    theme: feoh_md::Theme,
-) -> Result<(tempfile::NamedTempFile, String), String> {
-    let rendered = feoh_md::render_document(markdown, markdown_path, theme)
-        .map_err(|error| error.to_string())?;
+    theme: feoh_md::RenderTheme,
+    button_mode: ButtonMode,
+) -> Result<(tempfile::NamedTempFile, String, Vec<feoh_md::RenderHeading>), String> {
+    let rendered = feoh_md::render_document_with_options(
+        markdown,
+        markdown_path,
+        feoh_md::RenderOptions {
+            theme,
+            heading_ids: true,
+            copy_controls: true,
+            button_mode,
+        },
+    )
+    .map_err(|error| error.to_string())?;
+    let headings = rendered.headings();
     // Servo uses the file extension to choose the document MIME type.
     let mut html_file = tempfile::Builder::new()
         .suffix(".html")
@@ -116,10 +167,10 @@ fn render_to_temp(
     let url = url::Url::from_file_path(html_file.path())
         .map_err(|()| "temporary HTML path could not be converted into a file URL".to_owned())?
         .to_string();
-    Ok((html_file, url))
+    Ok((html_file, url, headings))
 }
 
-fn run(document: CurrentDocument) {
+fn run(document: CurrentDocument, settings: Settings) {
     setup_slint_with_wgpu();
 
     let app = MyApp::new().expect("Failed to create Slint application - check UI resources");
@@ -131,8 +182,40 @@ fn run(document: CurrentDocument) {
             .unwrap_or("Markdown preview")
             .into(),
     );
+    app.set_theme_index(settings.theme.index());
+    app.set_button_mode(match settings.button_mode {
+        ButtonMode::IconsAndText => 0,
+        ButtonMode::IconsOnly => 1,
+        ButtonMode::TextOnly => 2,
+    });
+    app.set_toc_visible(settings.toc_visible);
+    app.set_toc_side(match settings.toc_side {
+        TocSide::Left => 0,
+        TocSide::Right => 1,
+    });
+    app.set_zoom_percent(100);
+    app.global::<Palette>()
+        .set_color_scheme(match settings.theme {
+            ThemeChoice::System => slint::language::ColorScheme::Unknown,
+            ThemeChoice::GitHubDark
+            | ThemeChoice::GitLabDark
+            | ThemeChoice::VsCodeDark
+            | ThemeChoice::ObsidianDark => slint::language::ColorScheme::Dark,
+            _ => slint::language::ColorScheme::Light,
+        });
+    let mut document = document;
+    let system_is_dark =
+        app.global::<Palette>().get_color_scheme() == slint::language::ColorScheme::Dark;
+    if let Err(error) = document.rerender(
+        settings.theme.render_theme(system_is_dark),
+        settings.button_mode,
+    ) {
+        eprintln!("Could not select the startup theme: {error}");
+    }
+    set_toc_headings(&app, &document.headings);
 
     let document = Rc::new(RefCell::new(document));
+    let settings = Rc::new(RefCell::new(settings));
 
     let initialized = Cell::new(false);
     let app_weak = app.as_weak();
@@ -151,13 +234,32 @@ fn run(document: CurrentDocument) {
             let app = app_weak
                 .upgrade()
                 .expect("App dropped before rendering setup");
-            WebView::initialize(app, document.clone(), device.clone(), queue.clone());
+            WebView::initialize(
+                app,
+                document.clone(),
+                settings.clone(),
+                device.clone(),
+                queue.clone(),
+            );
             initialized.set(true);
         })
         .expect("Failed to install rendering notifier");
 
     app.run()
         .expect("Application failed to run - check for runtime errors");
+}
+
+pub(crate) fn set_toc_headings(app: &MyApp, headings: &[feoh_md::RenderHeading]) {
+    let model = headings
+        .iter()
+        .map(|heading| Heading {
+            level: i32::from(heading.level),
+            title: heading.title.clone().into(),
+            id: heading.id.clone().into(),
+        })
+        .collect::<Vec<_>>();
+    app.global::<WebviewLogic>()
+        .set_headings(slint::ModelRc::new(slint::VecModel::from(model)));
 }
 
 #[cfg(target_os = "android")]

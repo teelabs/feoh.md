@@ -7,6 +7,7 @@ All notable changes to feoh.md are documented here.
 ### Added
 
 - Add Open and theme controls, Ctrl+O file opening, and an HTML export menu to the Slint/Servo prototype.
+- Add persistent H1–H6 navigation and button settings, resettable zoom controls, GitLab/VS Code/Obsidian rendering presets, and code-copy buttons to the Slint/Servo prototype.
 - Add representative CommonMark, GFM, and FeOH renderer fixtures, with GFM tagfilter support that retains HTML sanitization.
 - Document Linux distribution compatibility ranges and packaging portability options.
 - Add automated Linux release packages and installation documentation.
