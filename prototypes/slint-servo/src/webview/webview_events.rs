@@ -7,13 +7,13 @@ use winit::dpi::PhysicalSize;
 
 use euclid::{Scale, Size2D};
 
-use slint::{ComponentHandle, language::ColorScheme};
+use slint::ComponentHandle;
 use url::Url;
 
 use servo::{DevicePixel, DevicePoint, DeviceVector2D, Scroll, Theme};
 
 use crate::{
-    CurrentDocument, MyApp, Palette, WebviewLogic, load_document_with_theme, set_toc_headings,
+    CurrentDocument, MyApp, WebviewLogic, load_document_with_theme, set_toc_headings,
     settings::{Settings, ThemeChoice, TocSide, button_mode_from_index},
     webview::SlintServoAdapter,
 };
@@ -83,15 +83,6 @@ impl<'a> WebViewEvents<'a> {
                 };
                 settings_for_theme.borrow_mut().theme = ThemeChoice::from_index(theme_index);
                 save_settings(&settings_for_theme);
-                let choice = settings_for_theme.borrow().theme;
-                app.global::<Palette>().set_color_scheme(match choice {
-                    ThemeChoice::System => ColorScheme::Unknown,
-                    ThemeChoice::GitHubDark
-                    | ThemeChoice::GitLabDark
-                    | ThemeChoice::VsCodeDark
-                    | ThemeChoice::ObsidianDark => ColorScheme::Dark,
-                    _ => ColorScheme::Light,
-                });
                 let adapter = upgrade_adapter(&adapter_weak);
                 refresh_document(&app, &adapter, &document_for_theme, &settings_for_theme);
             });

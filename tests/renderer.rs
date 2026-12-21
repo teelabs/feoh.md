@@ -205,7 +205,7 @@ fn system_theme_uses_os_color_preference_and_code_blocks_stay_visible() {
 }
 
 #[test]
-fn code_copy_controls_use_an_accessible_vector_icon() {
+fn code_copy_controls_match_the_reviewed_design() {
     let dir = tempfile::tempdir().unwrap();
     let page = render_document_with_options(
         "```text\ncopy me\n```",
@@ -223,6 +223,13 @@ fn code_copy_controls_use_an_accessible_vector_icon() {
     assert!(html.contains("class=\"feoh-code-block\""));
     assert!(html.contains("aria-label=\"Copy code\""));
     assert!(html.contains("<svg"));
+    assert!(html.contains("width:88px; height:29px"));
+    assert!(html.contains("justify-content:center"));
+    assert!(html.contains("--feoh-copy-active-bg:#e8f1fd"));
+    assert!(html.contains("--feoh-copy-active-fg:#1e5fa7"));
+    assert!(html.contains("--feoh-copy-active-bg:#203c5b"));
+    assert!(html.contains("M10 8.5h6l2.5 2.5v7.25"));
+    assert!(html.contains("<path d=\"m5 12 4 4L19 6\"/>"));
     assert!(!html.contains("⧉"));
 }
 
