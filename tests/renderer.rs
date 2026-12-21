@@ -222,14 +222,14 @@ fn code_copy_controls_match_the_reviewed_design() {
 
     assert!(html.contains("class=\"feoh-code-block\""));
     assert!(html.contains("aria-label=\"Copy code\""));
-    assert!(html.contains("<svg"));
+    assert!(html.contains("class=\"feoh-button-icon feoh-copy-icon\""));
     assert!(html.contains("width:88px; height:29px"));
     assert!(html.contains("justify-content:center"));
     assert!(html.contains("--feoh-copy-active-bg:#e8f1fd"));
     assert!(html.contains("--feoh-copy-active-fg:#1e5fa7"));
     assert!(html.contains("--feoh-copy-active-bg:#203c5b"));
-    assert!(html.contains("M10 8.5h6l2.5 2.5v7.25"));
-    assert!(html.contains("<path d=\"m5 12 4 4L19 6\"/>"));
+    assert!(html.contains(".feoh-copy-icon::before,.feoh-copy-icon::after"));
+    assert!(html.contains(".feoh-copy-code[data-copied=true] .feoh-copy-icon::before"));
     assert!(!html.contains("⧉"));
 }
 

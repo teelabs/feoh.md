@@ -28,6 +28,7 @@ All notable changes to feoh.md are documented here.
 
 ### Fixed
 
+- Match the Slint toolbar button colors and outline icons to the approved Focus Stage prototype, and render the code-copy icon consistently in Servo.
 - Resolve the Slint/Servo shell palette from the platform at startup so system colors and controls agree on first launch.
 - Keep the renderer copy control fixed in size and alignment, with copied feedback matching the active shell's TOC selection.
 - Keep plain and highlighted code blocks visible across Slint/Servo themes, with readable surfaces in the preview and export.
