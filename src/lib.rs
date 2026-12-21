@@ -1,3 +1,6 @@
 mod render;
 
-pub use render::{RenderError, RenderedPage, Theme, render_document};
+pub use render::{
+    ButtonMode, RenderError, RenderHeading, RenderOptions, RenderTheme, RenderedPage, Theme,
+    render_document, render_document_with_options,
+};
