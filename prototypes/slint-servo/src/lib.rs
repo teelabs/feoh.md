@@ -194,8 +194,6 @@ fn run(document: CurrentDocument, settings: Settings) {
         TocSide::Right => 1,
     });
     app.set_zoom_percent(100);
-    app.global::<Palette>()
-        .set_color_scheme(slint::language::ColorScheme::Unknown);
     set_toc_headings(&app, &document.headings);
 
     let document = Rc::new(RefCell::new(document));
