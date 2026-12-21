@@ -48,27 +48,31 @@ mod tests {
     fn theme_choice_indices_cover_system_and_all_named_light_dark_presets() {
         assert_eq!(ThemeChoice::from_index(0), ThemeChoice::System);
         assert_eq!(
-            ThemeChoice::from_index(3).render_theme(false),
+            Settings::default().theme.render_theme(),
+            feoh_md::RenderTheme::System
+        );
+        assert_eq!(
+            ThemeChoice::from_index(3).render_theme(),
             feoh_md::RenderTheme::GitLabLight
         );
         assert_eq!(
-            ThemeChoice::from_index(4).render_theme(true),
+            ThemeChoice::from_index(4).render_theme(),
             feoh_md::RenderTheme::GitLabDark
         );
         assert_eq!(
-            ThemeChoice::from_index(5).render_theme(false),
+            ThemeChoice::from_index(5).render_theme(),
             feoh_md::RenderTheme::VsCodeLight
         );
         assert_eq!(
-            ThemeChoice::from_index(6).render_theme(true),
+            ThemeChoice::from_index(6).render_theme(),
             feoh_md::RenderTheme::VsCodeDark
         );
         assert_eq!(
-            ThemeChoice::from_index(7).render_theme(false),
+            ThemeChoice::from_index(7).render_theme(),
             feoh_md::RenderTheme::ObsidianLight
         );
         assert_eq!(
-            ThemeChoice::from_index(8).render_theme(true),
+            ThemeChoice::from_index(8).render_theme(),
             feoh_md::RenderTheme::ObsidianDark
         );
         assert_eq!(ThemeChoice::ObsidianDark.index(), 8);
@@ -121,10 +125,10 @@ impl ThemeChoice {
         }
     }
 
-    pub fn render_theme(self, system_is_dark: bool) -> RenderTheme {
+    pub fn render_theme(self) -> RenderTheme {
         match self {
-            Self::System if system_is_dark => RenderTheme::GitHubDark,
-            Self::System | Self::GitHubLight => RenderTheme::GitHubLight,
+            Self::System => RenderTheme::System,
+            Self::GitHubLight => RenderTheme::GitHubLight,
             Self::GitHubDark => RenderTheme::GitHubDark,
             Self::GitLabLight => RenderTheme::GitLabLight,
             Self::GitLabDark => RenderTheme::GitLabDark,

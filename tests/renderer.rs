@@ -158,6 +158,75 @@ fn servo_render_options_add_heading_ids_copy_controls_and_theme_presets() {
 }
 
 #[test]
+fn system_theme_uses_os_color_preference_and_code_blocks_stay_visible() {
+    let dir = tempfile::tempdir().unwrap();
+    for theme in [
+        RenderTheme::System,
+        RenderTheme::GitHubLight,
+        RenderTheme::GitHubDark,
+        RenderTheme::GitLabLight,
+        RenderTheme::GitLabDark,
+        RenderTheme::VsCodeLight,
+        RenderTheme::VsCodeDark,
+        RenderTheme::ObsidianLight,
+        RenderTheme::ObsidianDark,
+    ] {
+        let page = render_document_with_options(
+            "```rust\nfn visible_code() { println!(\"hello\"); }\n```\n\n```\nplain_code\n```",
+            &source_path(dir.path()),
+            RenderOptions {
+                theme,
+                heading_ids: true,
+                copy_controls: true,
+                button_mode: ButtonMode::IconsAndText,
+            },
+        )
+        .unwrap();
+        let html = page.html();
+
+        assert!(
+            html.contains("visible_code"),
+            "{theme:?} lost highlighted code"
+        );
+        assert!(html.contains("plain_code"), "{theme:?} lost plain code");
+        assert!(
+            html.contains(".feoh-code-block pre"),
+            "{theme:?} has no explicit code-block surface"
+        );
+        assert!(
+            html.contains("display:block"),
+            "{theme:?} can hide code blocks"
+        );
+        if theme == RenderTheme::System {
+            assert!(html.contains("data-theme=\"system\""));
+            assert!(html.contains("prefers-color-scheme: dark"));
+        }
+    }
+}
+
+#[test]
+fn code_copy_controls_use_an_accessible_vector_icon() {
+    let dir = tempfile::tempdir().unwrap();
+    let page = render_document_with_options(
+        "```text\ncopy me\n```",
+        &source_path(dir.path()),
+        RenderOptions {
+            theme: RenderTheme::GitHubLight,
+            heading_ids: false,
+            copy_controls: true,
+            button_mode: ButtonMode::IconsAndText,
+        },
+    )
+    .unwrap();
+    let html = page.html();
+
+    assert!(html.contains("class=\"feoh-code-block\""));
+    assert!(html.contains("aria-label=\"Copy code\""));
+    assert!(html.contains("<svg"));
+    assert!(!html.contains("⧉"));
+}
+
+#[test]
 fn default_renderer_keeps_legacy_heading_and_copy_output_unchanged() {
     let dir = tempfile::tempdir().unwrap();
     let page = render_document(

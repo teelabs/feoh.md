@@ -6,6 +6,7 @@ All notable changes to feoh.md are documented here.
 
 ### Added
 
+- Polish the Slint/Servo TOC and settings popover, and replace toolbar and copy symbols with consistent outline icons.
 - Add Open and theme controls, Ctrl+O file opening, and an HTML export menu to the Slint/Servo prototype.
 - Add persistent H1–H6 navigation and button settings, resettable zoom controls, GitLab/VS Code/Obsidian rendering presets, and code-copy buttons to the Slint/Servo prototype.
 - Add representative CommonMark, GFM, and FeOH renderer fixtures, with GFM tagfilter support that retains HTML sanitization.
@@ -20,11 +21,13 @@ All notable changes to feoh.md are documented here.
 
 ### Changed
 
+- Apply the System appearance consistently from first launch across the Slint shell and Servo preview.
 - Name the executable `feoh`, brand the window `FeOH.md`, and show the open filename in its title.
 - Follow the desktop color-scheme preference for the default theme and update the preview when it changes.
 
 ### Fixed
 
+- Keep plain and highlighted code blocks visible across Slint/Servo themes, with readable surfaces in the preview and export.
 - Fix ordered-list numbering in the Slint/Servo prototype and cover multi-item lists with non-default starts.
 
 - Release the current-document borrow before rerendering after a GTK theme change.

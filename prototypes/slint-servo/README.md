@@ -23,9 +23,12 @@ opens the HTML export menu.
 The header has zoom out, reset to 100%, and zoom in controls. Settings lets you
 show or hide the H1–H6 table of contents, move it to either side, and choose
 Icons + text, Icons only, or Text only for controls. These preferences persist
-between launches. Opening a file and starting the app both reset zoom to 100%.
-Code blocks and Mermaid source have copy controls in the preview and exported
-HTML.
+between launches. Settings groups navigation and button display options in a
+popover. The TOC is a compact indented list that highlights the current section.
+Opening a file and starting the app both reset zoom to 100%. System appearance
+follows the OS from first launch. Code blocks remain visible across themes, and
+code and Mermaid copy controls use matching outline icons in the preview and
+exported HTML.
 
 Links using `file:` remain in the preview; other navigations are handed to the
 system browser.

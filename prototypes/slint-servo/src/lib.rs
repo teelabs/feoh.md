@@ -73,7 +73,7 @@ pub fn main() {
         std::process::exit(1);
     });
     let settings = Settings::load();
-    let theme = settings.theme.render_theme(false);
+    let theme = settings.theme.render_theme();
     let document = load_document_with_theme(markdown_path, markdown, theme, settings.button_mode)
         .unwrap_or_else(|error| {
             eprintln!("Could not render {}: {error}", markdown_path.display());
@@ -203,15 +203,6 @@ fn run(document: CurrentDocument, settings: Settings) {
             | ThemeChoice::ObsidianDark => slint::language::ColorScheme::Dark,
             _ => slint::language::ColorScheme::Light,
         });
-    let mut document = document;
-    let system_is_dark =
-        app.global::<Palette>().get_color_scheme() == slint::language::ColorScheme::Dark;
-    if let Err(error) = document.rerender(
-        settings.theme.render_theme(system_is_dark),
-        settings.button_mode,
-    ) {
-        eprintln!("Could not select the startup theme: {error}");
-    }
     set_toc_headings(&app, &document.headings);
 
     let document = Rc::new(RefCell::new(document));
@@ -260,6 +251,13 @@ pub(crate) fn set_toc_headings(app: &MyApp, headings: &[feoh_md::RenderHeading])
         .collect::<Vec<_>>();
     app.global::<WebviewLogic>()
         .set_headings(slint::ModelRc::new(slint::VecModel::from(model)));
+    app.global::<WebviewLogic>().set_active_heading_id(
+        headings
+            .first()
+            .map(|heading| heading.id.as_str())
+            .unwrap_or_default()
+            .into(),
+    );
 }
 
 #[cfg(target_os = "android")]

@@ -80,6 +80,7 @@ pub enum Theme {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RenderTheme {
+    System,
     GitHubLight,
     GitHubDark,
     GitLabLight,
@@ -100,6 +101,7 @@ impl RenderTheme {
 
     fn name(self) -> &'static str {
         match self {
+            Self::System => "system",
             Self::GitHubLight => "light",
             Self::GitHubDark => "dark",
             Self::GitLabLight => "gitlab-light",
@@ -121,6 +123,7 @@ impl RenderTheme {
         &'static str,
     )> {
         match self {
+            Self::System => None,
             Self::GitHubLight | Self::GitHubDark => None,
             Self::GitLabLight => Some(("#ffffff", "#303030", "#626168", "#1068bf", "#f2f2f2")),
             Self::GitLabDark => Some(("#1f1f1f", "#d1d1d1", "#a4a3a8", "#73afea", "#2b2b2b")),
@@ -141,7 +144,9 @@ impl RenderTheme {
         &'static str,
     ) {
         match self {
-            Self::GitHubLight => ("#ffffff", "#1f2328", "#656d76", "#0969da", "#f6f8fa"),
+            Self::System | Self::GitHubLight => {
+                ("#ffffff", "#1f2328", "#656d76", "#0969da", "#f6f8fa")
+            }
             Self::GitHubDark => ("#0d1117", "#e6edf3", "#9198a1", "#4493f8", "#151b23"),
             theme => theme.colors().expect("non-GitHub themes define a palette"),
         }
@@ -149,6 +154,7 @@ impl RenderTheme {
 
     fn style(self) -> &'static str {
         match self {
+            Self::System => "",
             Self::GitHubLight | Self::GitHubDark => "",
             Self::GitLabLight | Self::GitLabDark => {
                 "body { font-family: 'GitLab Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; } h1,h2 { font-weight: 600; } pre { border: 1px solid var(--border); }"
@@ -684,17 +690,26 @@ pub fn render_document_with_options(
     } else {
         GITHUB_LIGHT
     };
-    let css = render_options.theme.colors().map_or_else(
-        || base_css.to_owned(),
-        |(background, foreground, muted, link, code)| {
-            format!(
-                "{base_css}:root {{ color-scheme:{}; --bg:{background}; --fg:{foreground}; --muted:{muted}; --border:{muted}66; --link:{link}; --code:{code}; }} .syntax-highlighting .k,.syntax-highlighting .kd,.syntax-highlighting .kn,.syntax-highlighting .keyword,.syntax-highlighting .storage {{ color:{link}; }} .syntax-highlighting .s,.syntax-highlighting .s1,.syntax-highlighting .s2,.syntax-highlighting .string,.syntax-highlighting .character {{ color:{foreground}; }} .syntax-highlighting .n,.syntax-highlighting .nf,.syntax-highlighting .entity.name.function,.syntax-highlighting .support.function,.syntax-highlighting .constant.numeric,.syntax-highlighting .constant.language {{ color:{link}; }} .syntax-highlighting .comment,.syntax-highlighting .c,.syntax-highlighting .c1,.syntax-highlighting .cm {{ color:{muted}; }} {}",
-                if render_options.theme.is_dark() { "dark" } else { "light" }
-                , render_options.theme.style()
-            )
-        },
-    );
-    let mermaid_theme_options = if render_options.copy_controls {
+    let css = match render_options.theme {
+        RenderTheme::System => format!(
+            "{GITHUB_LIGHT}\n@media (prefers-color-scheme: dark) {{{GITHUB_DARK}}}"
+        ),
+        theme => theme.colors().map_or_else(
+            || base_css.to_owned(),
+            |(background, foreground, muted, link, code)| {
+                format!(
+                    "{base_css}:root {{ color-scheme:{}; --bg:{background}; --fg:{foreground}; --muted:{muted}; --border:{muted}66; --link:{link}; --code:{code}; }} .syntax-highlighting .k,.syntax-highlighting .kd,.syntax-highlighting .kn,.syntax-highlighting .keyword,.syntax-highlighting .storage {{ color:{link}; }} .syntax-highlighting .s,.syntax-highlighting .s1,.syntax-highlighting .s2,.syntax-highlighting .string,.syntax-highlighting .character {{ color:{foreground}; }} .syntax-highlighting .n,.syntax-highlighting .nf,.syntax-highlighting .entity.name.function,.syntax-highlighting .support.function,.syntax-highlighting .constant.numeric,.syntax-highlighting .constant.language {{ color:{link}; }} .syntax-highlighting .comment,.syntax-highlighting .c,.syntax-highlighting .c1,.syntax-highlighting .cm {{ color:{muted}; }} {}",
+                    if render_options.theme.is_dark() { "dark" } else { "light" },
+                    render_options.theme.style()
+                )
+            },
+        ),
+    };
+    let mermaid_theme_options = if render_options.copy_controls
+        && render_options.theme == RenderTheme::System
+    {
+        "theme:'base',themeVariables:(()=>{const p=getComputedStyle(document.documentElement);return{primaryColor:p.getPropertyValue('--code'),primaryTextColor:p.getPropertyValue('--fg'),primaryBorderColor:p.getPropertyValue('--muted'),lineColor:p.getPropertyValue('--link'),secondaryColor:p.getPropertyValue('--bg'),tertiaryColor:p.getPropertyValue('--code'),background:p.getPropertyValue('--bg')}})(),".to_owned()
+    } else if render_options.copy_controls {
         let (background, foreground, muted, link, code) = render_options.theme.palette();
         format!(
             "theme:'{}',themeVariables:{{primaryColor:'{code}',primaryTextColor:'{foreground}',primaryBorderColor:'{muted}',lineColor:'{link}',secondaryColor:'{background}',tertiaryColor:'{code}',background:'{background}'}},",
@@ -709,7 +724,7 @@ pub fn render_document_with_options(
     };
     let mermaid_script = if has_mermaid {
         format!(
-            "<!--FEOH_MERMAID_START--><script>{MERMAID}</script><!--FEOH_MERMAID_END--><script>document.querySelectorAll('pre[lang=mermaid] > code,pre > code.language-mermaid').forEach(c=>{{const d=document.createElement('div');d.className='mermaid';d.dataset.source=c.textContent;d.textContent=c.textContent;const pre=c.parentElement;const copy=pre.querySelector('.feoh-copy-code');if(copy){{copy.dataset.copySource=c.textContent;const wrap=document.createElement('div');wrap.className='feoh-diagram';wrap.append(copy,d);pre.replaceWith(wrap)}}else pre.replaceWith(d)}});mermaid.initialize({{startOnLoad:false,securityLevel:'strict',{mermaid_theme_options}maxTextSize:65536,maxEdges:500}});mermaid.run({{querySelector:'.mermaid'}}).catch(()=>document.querySelectorAll('.mermaid').forEach(d=>{{d.textContent=d.dataset.source||'Diagram could not be rendered';d.className='mermaid-error'}}));</script>"
+            "<!--FEOH_MERMAID_START--><script>{MERMAID}</script><!--FEOH_MERMAID_END--><script>document.querySelectorAll('pre[lang=mermaid] > code,pre > code.language-mermaid').forEach(c=>{{const d=document.createElement('div');d.className='mermaid';d.dataset.source=c.textContent;d.textContent=c.textContent;const pre=c.parentElement;const block=pre.parentElement;const copy=block.querySelector('.feoh-copy-code');if(copy){{copy.dataset.copySource=c.textContent;block.className='feoh-code-block feoh-diagram';block.append(copy,d);pre.remove()}}else pre.replaceWith(d)}});mermaid.initialize({{startOnLoad:false,securityLevel:'strict',{mermaid_theme_options}maxTextSize:65536,maxEdges:500}});mermaid.run({{querySelector:'.mermaid'}}).catch(()=>document.querySelectorAll('.mermaid').forEach(d=>{{d.textContent=d.dataset.source||'Diagram could not be rendered';d.className='mermaid-error'}}));</script>"
         )
     } else {
         String::new()
@@ -736,7 +751,7 @@ pub fn render_document_with_options(
     };
     let copy_css = if render_options.copy_controls {
         String::from(
-            ".feoh-copy-code { float:right; margin:0 0 8px 8px; padding:3px 8px; color:var(--muted); background:var(--bg); border:1px solid var(--border); border-radius:4px; cursor:pointer; } .feoh-copy-code[data-copied=true] { color:var(--accent); } [data-button-mode=icons] .feoh-button-text { display:none; } [data-button-mode=text] .feoh-button-icon { display:none; }",
+            ".feoh-code-block { position:relative; display:block; margin:16px 0; overflow:hidden; color:var(--fg); background:var(--code); border:1px solid var(--border); border-radius:8px; } .feoh-code-block pre { display:block; visibility:visible; min-height:1.5em; margin:0; padding:44px 18px 18px; overflow:auto; color:var(--fg); background:var(--code); border-radius:0; } .feoh-code-block pre code { display:block; color:var(--fg); background:transparent; } .feoh-copy-code { position:absolute; z-index:1; top:8px; right:8px; display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:4px 9px; color:var(--muted); background:var(--bg); border:1px solid var(--border); border-radius:6px; cursor:pointer; font:500 12px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; } .feoh-copy-code svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; } .feoh-copy-code[data-copied=true] { color:var(--accent); } [data-button-mode=icons] .feoh-button-text { display:none; } [data-button-mode=text] .feoh-button-icon { display:none; }",
         )
     } else {
         String::new()
@@ -772,9 +787,12 @@ fn add_copy_controls(html: &str) -> String {
         let Some(relative_close) = html[content_start..].find("</pre>") else {
             break;
         };
-        output.push_str(&html[cursor..content_start]);
-        output.push_str("<button type=\"button\" class=\"feoh-copy-code\" aria-label=\"Copy code\" title=\"Copy code\"><span class=\"feoh-button-icon\" aria-hidden=\"true\">⧉</span> <span class=\"feoh-button-text feoh-copy-label\">Copy</span></button>");
-        cursor = content_start + relative_close;
+        output.push_str(&html[cursor..start]);
+        output.push_str("<div class=\"feoh-code-block\"><button type=\"button\" class=\"feoh-copy-code\" aria-label=\"Copy code\" title=\"Copy code\"><svg class=\"feoh-button-icon\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2\"/></svg><span class=\"feoh-button-text feoh-copy-label\">Copy</span></button>");
+        let block_end = content_start + relative_close + "</pre>".len();
+        output.push_str(&html[start..block_end]);
+        output.push_str("</div>");
+        cursor = block_end;
     }
     output.push_str(&html[cursor..]);
     output
