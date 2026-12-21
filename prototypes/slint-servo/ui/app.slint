@@ -1,7 +1,7 @@
 // Copyright © SixtyFPS GmbH <info@slint.dev>
 // SPDX-License-Identifier: MIT
 
-import { VerticalBox, HorizontalBox, Button, ComboBox, Palette, ScrollView } from "std-widgets.slint";
+import { VerticalBox, HorizontalBox, Button, ComboBox, Palette, ScrollView, Switch } from "std-widgets.slint";
 import { Webview, WebviewLogic, Heading } from "../src/webview/webview.slint";
 
 export { WebviewLogic } from "../src/webview/webview.slint";
@@ -9,28 +9,158 @@ export { Palette } from "std-widgets.slint";
 
 component TocPanel inherits Rectangle {
     in property <[Heading]> headings;
-    in property <int> button-mode;
+    in property <string> active-heading-id;
     callback navigate(id: string);
+
     width: 260px;
-    background: Palette.color-scheme == ColorScheme.dark ? #161b22 : #ffffff;
+    background: Palette.alternate-background;
     border-width: 1px;
-    border-color: Palette.color-scheme == ColorScheme.dark ? #30363d : #d8dee8;
+    border-color: Palette.border;
 
     VerticalBox {
         padding: 12px;
         spacing: 8px;
+
         Text {
             text: "On this page";
-            color: Palette.color-scheme == ColorScheme.dark ? #e6edf3 : #1f2328;
+            color: Palette.foreground;
             font-size: 15px;
             font-weight: 600;
         }
+
+        Rectangle { height: 1px; background: Palette.border; }
+
         ScrollView {
             VerticalBox {
-                for heading in root.headings: Button {
-                    text: root.button-mode == 1 ? "H" + heading.level : root.button-mode == 2 ? ((heading.level == 1 ? "" : heading.level == 2 ? "  " : heading.level == 3 ? "    " : heading.level == 4 ? "      " : heading.level == 5 ? "        " : "          ") + heading.title) : ((heading.level == 1 ? "" : heading.level == 2 ? "  " : heading.level == 3 ? "    " : heading.level == 4 ? "      " : heading.level == 5 ? "        " : "          ") + "H" + heading.level + " " + heading.title);
-                    clicked => root.navigate(heading.id);
+                spacing: 2px;
+                for heading in root.headings: Rectangle {
+                    height: 32px;
+                    border-radius: 5px;
+                    background: heading.id == root.active-heading-id ? Palette.selection-background : #00000000;
+
+                    HorizontalBox {
+                        padding-left: (heading.level - 1) * 12px;
+                        padding-right: 6px;
+                        spacing: 8px;
+
+                        Rectangle {
+                            width: 3px;
+                            height: 18px;
+                            border-radius: 2px;
+                            background: heading.id == root.active-heading-id ? Palette.accent-background : #00000000;
+                        }
+
+                        Text {
+                            text: heading.title;
+                            color: heading.id == root.active-heading-id ? Palette.selection-foreground : Palette.foreground;
+                            font-size: heading.level == 1 ? 14px : 13px;
+                            font-weight: heading.level <= 2 ? 600 : 400;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+
+                    TouchArea {
+                        clicked => root.navigate(heading.id);
+                    }
                 }
+            }
+        }
+    }
+}
+
+component SettingsPopover inherits Rectangle {
+    in property <bool> toc-visible;
+    in property <int> toc-side;
+    in property <int> button-mode;
+    callback settings-changed(visible: bool, side: int, button-mode: int);
+
+    width: 300px;
+    height: 252px;
+    border-width: 1px;
+    border-color: Palette.border;
+    border-radius: 10px;
+    background: Palette.background;
+
+    VerticalBox {
+        padding: 16px;
+        spacing: 10px;
+
+        Text {
+            text: "Navigation";
+            color: Palette.foreground;
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        HorizontalBox {
+            height: 34px;
+            spacing: 8px;
+            Text {
+                text: "Show table of contents";
+                color: Palette.foreground;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Switch {
+                checked: root.toc-visible;
+                toggled => root.settings-changed(self.checked, root.toc-side, root.button-mode);
+            }
+        }
+
+        HorizontalBox {
+            height: 34px;
+            spacing: 8px;
+            Text {
+                text: "Position";
+                color: Palette.foreground;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Button {
+                text: "Left";
+                checkable: true;
+                checked: root.toc-side == 0;
+                clicked => root.settings-changed(root.toc-visible, 0, root.button-mode);
+            }
+            Button {
+                text: "Right";
+                checkable: true;
+                checked: root.toc-side == 1;
+                clicked => root.settings-changed(root.toc-visible, 1, root.button-mode);
+            }
+        }
+
+        Rectangle { height: 1px; background: Palette.border; }
+
+        Text {
+            text: "Button display";
+            color: Palette.foreground;
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        HorizontalBox {
+            height: 38px;
+            spacing: 5px;
+            Button {
+                text: "Icons + text";
+                checkable: true;
+                checked: root.button-mode == 0;
+                clicked => root.settings-changed(root.toc-visible, root.toc-side, 0);
+            }
+            Button {
+                text: "Icons";
+                checkable: true;
+                checked: root.button-mode == 1;
+                clicked => root.settings-changed(root.toc-visible, root.toc-side, 1);
+            }
+            Button {
+                text: "Text";
+                checkable: true;
+                checked: root.button-mode == 2;
+                clicked => root.settings-changed(root.toc-visible, root.toc-side, 2);
             }
         }
     }
@@ -43,13 +173,13 @@ export component MyApp inherits Window {
     in-out property <bool> toc-visible: true;
     in-out property <int> toc-side: 0;
     in-out property <int> zoom-percent: 100;
-    property <bool> is-dark: Palette.color-scheme == ColorScheme.dark;
+    in-out property <bool> settings-open: false;
     property <int> export-menu-request: WebviewLogic.export-menu-request;
-    property <int> settings-menu-request: WebviewLogic.settings-menu-request;
+
     preferred-width: 1180px;
     preferred-height: 820px;
     title: "FeOH.md — " + root.document-title;
-    background: root.is-dark ? #0d1117 : #f5f7fb;
+    background: Palette.background;
 
     export-menu-area := ContextMenuArea {
         export-menu := Menu {
@@ -60,56 +190,10 @@ export component MyApp inherits Window {
         }
     }
 
-    settings-menu-area := ContextMenuArea {
-        settings-menu := Menu {
-            MenuItem {
-                title: root.toc-visible ? "Hide table of contents" : "Show table of contents";
-                activated => {
-                    root.toc-visible = !root.toc-visible;
-                    WebviewLogic.settings_changed(root.toc-visible, root.toc-side, root.button-mode);
-                }
-            }
-            MenuItem {
-                title: root.toc-side == 0 ? "Move table of contents to right" : "Move table of contents to left";
-                activated => {
-                    root.toc-side = root.toc-side == 0 ? 1 : 0;
-                    WebviewLogic.settings_changed(root.toc-visible, root.toc-side, root.button-mode);
-                }
-            }
-            MenuItem {
-                title: root.button-mode == 0 ? "✓ Buttons: Icons + text" : "Buttons: Icons + text";
-                activated => {
-                    root.button-mode = 0;
-                    WebviewLogic.settings_changed(root.toc-visible, root.toc-side, root.button-mode);
-                }
-            }
-            MenuItem {
-                title: root.button-mode == 1 ? "✓ Buttons: Icons only" : "Buttons: Icons only";
-                activated => {
-                    root.button-mode = 1;
-                    WebviewLogic.settings_changed(root.toc-visible, root.toc-side, root.button-mode);
-                }
-            }
-            MenuItem {
-                title: root.button-mode == 2 ? "✓ Buttons: Text only" : "Buttons: Text only";
-                activated => {
-                    root.button-mode = 2;
-                    WebviewLogic.settings_changed(root.toc-visible, root.toc-side, root.button-mode);
-                }
-            }
-        }
-    }
-
     changed export-menu-request => {
         export-menu-area.show({
             x: export-button.absolute-position.x,
             y: export-button.absolute-position.y + export-button.height,
-        });
-    }
-    changed settings-menu-request => {
-        settings-menu-area.show({
-            x: settings-button.absolute-position.x,
-            y: settings-button.absolute-position.y + settings-button.height,
         });
     }
     changed theme-index => WebviewLogic.theme_choice(root.theme-index);
@@ -120,45 +204,71 @@ export component MyApp inherits Window {
         spacing: 0px;
 
         HorizontalBox {
-            height: 48px;
+            height: 52px;
             padding-left: 16px;
             padding-right: 16px;
             spacing: 8px;
+
             open-button := Button {
-                text: root.button-mode == 0 ? "📂 Open" : root.button-mode == 1 ? "📂" : "Open";
+                text: root.button-mode == 1 ? "" : "Open";
+                icon: @image-url("icons/open.svg");
+                icon-size: 18px;
+                colorize-icon: true;
                 clicked => WebviewLogic.open_file();
             }
+
             export-button := Button {
-                text: root.button-mode == 0 ? "⇧ Export" : root.button-mode == 1 ? "⇧" : "Export";
+                text: root.button-mode == 1 ? "" : "Export";
+                icon: @image-url("icons/export.svg");
+                icon-size: 18px;
+                colorize-icon: true;
                 clicked => { WebviewLogic.export-menu-request = WebviewLogic.export-menu-request + 1; }
             }
+
             theme-selector := ComboBox {
                 width: 170px;
                 model: ["System", "GitHub Light", "GitHub Dark", "GitLab Light", "GitLab Dark", "VS Code Light", "VS Code Dark", "Obsidian Light", "Obsidian Dark"];
                 current-index: root.theme-index;
                 changed current-index => { root.theme-index = self.current-index; }
             }
+
             Rectangle { horizontal-stretch: 1; }
+
             Button {
-                text: root.button-mode == 0 ? "⊖ Zoom out" : root.button-mode == 1 ? "⊖" : "Zoom out";
+                text: root.button-mode == 1 ? "" : "Zoom out";
+                icon: @image-url("icons/zoom-out.svg");
+                icon-size: 18px;
+                colorize-icon: true;
                 clicked => { root.zoom-percent = max(50, root.zoom-percent - 10); }
             }
+
             Button {
-                text: root.button-mode == 0 ? "⟳ " + root.zoom-percent + "%" : root.button-mode == 1 ? "⟳" : "Reset 100%";
+                text: root.button-mode == 0 ? root.zoom-percent + "%" : root.button-mode == 1 ? "" : "Reset 100%";
+                icon: @image-url("icons/reset.svg");
+                icon-size: 18px;
+                colorize-icon: true;
                 clicked => { root.zoom-percent = 100; }
             }
+
             Button {
-                text: root.button-mode == 0 ? "⊕ Zoom in" : root.button-mode == 1 ? "⊕" : "Zoom in";
+                text: root.button-mode == 1 ? "" : "Zoom in";
+                icon: @image-url("icons/zoom-in.svg");
+                icon-size: 18px;
+                colorize-icon: true;
                 clicked => { root.zoom-percent = min(200, root.zoom-percent + 10); }
             }
+
             settings-button := Button {
-                text: root.button-mode == 0 ? "⚙ Settings" : root.button-mode == 1 ? "⚙" : "Settings";
-                clicked => { WebviewLogic.settings-menu-request = WebviewLogic.settings-menu-request + 1; }
+                text: root.button-mode == 1 ? "" : "Settings";
+                icon: @image-url("icons/settings.svg");
+                icon-size: 18px;
+                colorize-icon: true;
+                clicked => { root.settings-open = !root.settings-open; }
             }
         }
 
         Rectangle {
-            background: root.is-dark ? #30363d : #d8dee8;
+            background: Palette.border;
             height: 1px;
         }
 
@@ -166,11 +276,11 @@ export component MyApp inherits Window {
             spacing: 0px;
             if root.toc-visible && root.toc-side == 0: TocPanel {
                 headings: WebviewLogic.headings;
-                button-mode: root.button-mode;
+                active-heading-id: WebviewLogic.active-heading-id;
                 navigate(id) => WebviewLogic.navigate_to_heading(id);
             }
             Rectangle {
-                background: root.is-dark ? #0d1117 : #f5f7fb;
+                background: Palette.background;
                 horizontal-stretch: 1;
                 vertical-stretch: 1;
                 webview := Webview {
@@ -180,9 +290,34 @@ export component MyApp inherits Window {
             }
             if root.toc-visible && root.toc-side == 1: TocPanel {
                 headings: WebviewLogic.headings;
-                button-mode: root.button-mode;
+                active-heading-id: WebviewLogic.active-heading-id;
                 navigate(id) => WebviewLogic.navigate_to_heading(id);
             }
+        }
+    }
+
+    if root.settings-open: Rectangle {
+        width: 100%;
+        height: 100%;
+        z: 10;
+        background: #00000000;
+        TouchArea {
+            clicked => { root.settings-open = false; }
+        }
+    }
+
+    if root.settings-open: SettingsPopover {
+        x: max(12px, settings-button.absolute-position.x + settings-button.width - self.width);
+        y: settings-button.absolute-position.y + settings-button.height + 6px;
+        z: 11;
+        toc-visible: root.toc-visible;
+        toc-side: root.toc-side;
+        button-mode: root.button-mode;
+        settings-changed(visible, side, mode) => {
+            root.toc-visible = visible;
+            root.toc-side = side;
+            root.button-mode = mode;
+            WebviewLogic.settings_changed(visible, side, mode);
         }
     }
 }

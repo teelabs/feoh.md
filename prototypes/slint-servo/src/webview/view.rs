@@ -189,13 +189,13 @@ impl WebView {
 
         webview.show();
 
-        let theme = if document.theme.is_dark() {
-            Theme::Dark
-        } else {
-            Theme::Light
-        };
-
-        webview.notify_theme_change(theme);
+        if document.theme != feoh_md::RenderTheme::System {
+            webview.notify_theme_change(if document.theme.is_dark() {
+                Theme::Dark
+            } else {
+                Theme::Light
+            });
+        }
         webview.set_page_zoom(1.0);
 
         let scale_factor = app.window().scale_factor();

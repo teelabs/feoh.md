@@ -61,15 +61,13 @@ impl<'a> WebViewEvents<'a> {
     fn on_theme(&self, document: Rc<RefCell<CurrentDocument>>, settings: Rc<RefCell<Settings>>) {
         let app_weak = self.app.as_weak();
         let adapter_weak = Rc::downgrade(&self.adapter);
-        self.app
-            .global::<WebviewLogic>()
-            .on_theme(move |color_scheme| {
-                let Some(app) = app_weak.upgrade() else {
-                    return;
-                };
-                let adapter = upgrade_adapter(&adapter_weak);
-                refresh_document(&app, &adapter, &document, &settings, color_scheme);
-            });
+        self.app.global::<WebviewLogic>().on_theme(move |_| {
+            let Some(app) = app_weak.upgrade() else {
+                return;
+            };
+            let adapter = upgrade_adapter(&adapter_weak);
+            refresh_document(&app, &adapter, &document, &settings);
+        });
     }
 
     fn on_settings(&self, document: Rc<RefCell<CurrentDocument>>, settings: Rc<RefCell<Settings>>) {
@@ -94,15 +92,8 @@ impl<'a> WebViewEvents<'a> {
                     | ThemeChoice::ObsidianDark => ColorScheme::Dark,
                     _ => ColorScheme::Light,
                 });
-                let color_scheme = app.global::<Palette>().get_color_scheme();
                 let adapter = upgrade_adapter(&adapter_weak);
-                refresh_document(
-                    &app,
-                    &adapter,
-                    &document_for_theme,
-                    &settings_for_theme,
-                    color_scheme,
-                );
+                refresh_document(&app, &adapter, &document_for_theme, &settings_for_theme);
             });
 
         let app_weak = self.app.as_weak();
@@ -125,13 +116,7 @@ impl<'a> WebViewEvents<'a> {
                 }
                 save_settings(&settings);
                 let adapter = upgrade_adapter(&adapter_weak);
-                refresh_document(
-                    &app,
-                    &adapter,
-                    &document,
-                    &settings,
-                    app.global::<Palette>().get_color_scheme(),
-                );
+                refresh_document(&app, &adapter, &document, &settings);
             });
 
         let adapter_weak = Rc::downgrade(&self.adapter);
@@ -144,10 +129,15 @@ impl<'a> WebViewEvents<'a> {
                     .set_page_zoom((zoom_percent as f32 / 100.0).clamp(0.5, 2.0));
             });
 
+        let app_weak = self.app.as_weak();
         let adapter_weak = Rc::downgrade(&self.adapter);
         self.app
             .global::<WebviewLogic>()
             .on_navigate_to_heading(move |id| {
+                if let Some(app) = app_weak.upgrade() {
+                    app.global::<WebviewLogic>()
+                        .set_active_heading_id(id.clone());
+                }
                 let adapter = upgrade_adapter(&adapter_weak);
                 let escaped = id.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\r', "\\r");
                 adapter.webview().evaluate_javascript(
@@ -183,6 +173,7 @@ impl<'a> WebViewEvents<'a> {
     }
 
     fn on_scroll(&self) {
+        let app_weak = self.app.as_weak();
         let adapter_weak = Rc::downgrade(&self.adapter);
         self.app.global::<WebviewLogic>().on_scroll(
             move |initial_x, initial_y, delta_x, delta_y| {
@@ -195,6 +186,18 @@ impl<'a> WebViewEvents<'a> {
                 let servo_delta = -moved_by;
 
                 webview.notify_scroll_event(Scroll::Delta(servo_delta.into()), point.into());
+                let app_weak = app_weak.clone();
+                webview.evaluate_javascript(
+                    "(()=>{const h=[...document.querySelectorAll('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]')];if(!h.length)return '';return (h.filter(e=>e.getBoundingClientRect().top<=120).at(-1)||h[0]).id})()",
+                    move |result| {
+                        if let (Some(app), Ok(servo::JSValue::String(id))) =
+                            (app_weak.upgrade(), result)
+                        {
+                            app.global::<WebviewLogic>()
+                                .set_active_heading_id(id.into());
+                        }
+                    },
+                );
             },
         );
     }
@@ -292,14 +295,8 @@ impl<'a> WebViewEvents<'a> {
                         return;
                     }
                 };
-                let scheme = app_weak
-                    .upgrade()
-                    .map(|app| app.global::<Palette>().get_color_scheme())
-                    .unwrap_or(ColorScheme::Unknown);
                 let settings_snapshot = *settings.borrow();
-                let render_theme = settings_snapshot
-                    .theme
-                    .render_theme(scheme == ColorScheme::Dark);
+                let render_theme = settings_snapshot.theme.render_theme();
                 let rendered = match load_document_with_theme(
                     &path,
                     markdown.clone(),
@@ -316,11 +313,7 @@ impl<'a> WebViewEvents<'a> {
                     return;
                 };
                 let url = rendered.url.clone();
-                let theme = if rendered.theme.is_dark() {
-                    servo::Theme::Dark
-                } else {
-                    servo::Theme::Light
-                };
+                let theme = rendered.theme;
                 set_toc_headings(&app, &rendered.headings);
                 *document.borrow_mut() = rendered;
                 let title = path
@@ -333,25 +326,24 @@ impl<'a> WebViewEvents<'a> {
                 let adapter = upgrade_adapter(&adapter_weak);
                 let webview = adapter.webview();
                 webview.load(Url::parse(&url).expect("invalid rendered HTML URL"));
-                webview.notify_theme_change(theme);
+                if theme != feoh_md::RenderTheme::System {
+                    webview.notify_theme_change(if theme.is_dark() {
+                        Theme::Dark
+                    } else {
+                        Theme::Light
+                    });
+                }
                 app.set_zoom_percent(100);
                 webview.set_page_zoom(1.0);
             })
             .expect("Failed to spawn Markdown file picker");
         });
 
-        let app_weak = self.app.as_weak();
         self.app.global::<WebviewLogic>().on_export_html(move || {
             let document = document.clone();
             let settings = settings.clone();
-            let scheme = app_weak
-                .upgrade()
-                .map(|app| app.global::<Palette>().get_color_scheme())
-                .unwrap_or(ColorScheme::Unknown);
             let settings_snapshot = *settings.borrow();
-            let theme = settings_snapshot
-                .theme
-                .render_theme(scheme == ColorScheme::Dark);
+            let theme = settings_snapshot.theme.render_theme();
             slint::spawn_local(async move {
                 let (source_path, markdown) = {
                     let document = document.borrow();
@@ -404,16 +396,10 @@ fn refresh_document(
     adapter: &Rc<SlintServoAdapter>,
     document: &Rc<RefCell<CurrentDocument>>,
     settings: &Rc<RefCell<Settings>>,
-    color_scheme: ColorScheme,
 ) {
     let (theme, button_mode) = {
         let settings = settings.borrow();
-        (
-            settings
-                .theme
-                .render_theme(color_scheme == ColorScheme::Dark),
-            settings.button_mode,
-        )
+        (settings.theme.render_theme(), settings.button_mode)
     };
     let (url, headings) = {
         let mut document = document.borrow_mut();
@@ -428,11 +414,13 @@ fn refresh_document(
         .set_current_url(url.clone().into());
     let webview = adapter.webview();
     webview.load(Url::parse(&url).expect("invalid rendered HTML URL"));
-    webview.notify_theme_change(if theme.is_dark() {
-        Theme::Dark
-    } else {
-        Theme::Light
-    });
+    if theme != feoh_md::RenderTheme::System {
+        webview.notify_theme_change(if theme.is_dark() {
+            Theme::Dark
+        } else {
+            Theme::Light
+        });
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
