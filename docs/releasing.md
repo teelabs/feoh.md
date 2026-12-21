@@ -20,7 +20,7 @@ The release is x86_64 only. The tarball and `.deb` need GTK 4.20 or newer, WebKi
 | Ubuntu 25.10 and earlier | Below 4.20 in supported release baselines | WebKitGTK 6 exists in some releases | Incompatible by GTK baseline | Includes 22.04, 24.04, and 25.10; GTK is below the required minimum. |
 | Ubuntu 26.04 LTS | 4.22.2 | Yes | Meets package criteria; user-tested | The first Ubuntu release in this check that meets the GTK minimum. |
 | Fedora 42 and earlier | Below 4.20 in release baseline | Varies | Incompatible by GTK baseline | Fedora 43 is the first verified Fedora release at the 4.20 GTK floor. |
-| Fedora 43 | 4.20.x | Yes (`webkitgtk6.0`) | Meets package criteria | First Fedora release in this check at the GTK 4.20 floor; RPMs are not installable with `dpkg`. |
+| Fedora 43 | 4.20.2 | Yes (`webkitgtk6.0`) | Meets package criteria | First Fedora release in this check at the GTK 4.20 floor; RPMs are not installable with `dpkg`. [Fedora 43 package](https://packages.fedoraproject.org/pkgs/gtk4/gtk4/fedora-43.html). |
 | Fedora 44 | 4.22.5 | Yes (`webkitgtk6.0`) | Meets package criteria | RPMs are not installable with `dpkg`; use the tarball. |
 | Fedora 45 | 4.24.2 | Yes (`webkitgtk6.0`) | Meets package criteria | RPMs are not installable with `dpkg`; use the tarball. |
 | Arch Linux (current rolling) | 4.24.2 | 6.0 package available | Meets package criteria | Rolling packages change; check current repositories and shared-library requirements. |
