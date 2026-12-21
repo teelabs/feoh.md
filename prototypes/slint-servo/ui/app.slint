@@ -1,11 +1,61 @@
 // Copyright © SixtyFPS GmbH <info@slint.dev>
 // SPDX-License-Identifier: MIT
 
-import { VerticalBox, HorizontalBox, Button, ComboBox, Palette, ScrollView } from "std-widgets.slint";
+import { VerticalBox, HorizontalBox, ComboBox, Palette, ScrollView } from "std-widgets.slint";
 import { Webview, WebviewLogic, Heading } from "../src/webview/webview.slint";
 
 export { WebviewLogic } from "../src/webview/webview.slint";
 export { Palette } from "std-widgets.slint";
+
+component ToolbarButton inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> primary: false;
+    in property <bool> subtle: false;
+    in property <bool> is-dark: false;
+    in property <int> button-mode: 0;
+    in property <length> button-width: 82px;
+    callback clicked();
+
+    property <bool> hovered: touch-area.has-hover;
+    property <color> foreground: root.primary ? #ffffff : (root.is-dark ? #e0eaf5 : #344a62);
+    property <color> icon-foreground: root.primary ? #ffffff : (root.is-dark ? #aec5dd : #53677e);
+
+    width: root.button-width;
+    height: 34px;
+    border-width: 1px;
+    border-radius: 7px;
+    border-color: root.primary ? (root.is-dark ? #4b8dd6 : #2c6fbd)
+        : (root.subtle ? #00000000 : (root.hovered ? (root.is-dark ? #6485a9 : #9cb6d1) : (root.is-dark ? #40566e : #cad7e5)));
+    background: root.primary ? (root.is-dark ? #347ac8 : #2c6fbd)
+        : (root.subtle ? #00000000 : (root.hovered ? (root.is-dark ? #2a4059 : #f5f9fd) : (root.is-dark ? #1e3045 : #ffffff)));
+
+    HorizontalBox {
+        padding-left: root.button-mode == 1 ? 0px : 10px;
+        padding-right: root.button-mode == 1 ? 0px : 10px;
+        spacing: 7px;
+        alignment: center;
+
+        if root.button-mode != 2: Image {
+            source: root.icon;
+            colorize: root.icon-foreground;
+            width: 18px;
+            height: 18px;
+        }
+        if root.button-mode != 1: Text {
+            text: root.label;
+            color: root.foreground;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+
+    touch-area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => root.clicked();
+    }
+}
 
 component TocPanel inherits Rectangle {
     in property <[Heading]> headings;
@@ -319,22 +369,22 @@ export component MyApp inherits Window {
             }
             Rectangle { width: 1px; height: 24px; background: root.shell-line; }
 
-            open-button := Button {
-                height: 34px;
-                text: root.button-mode == 1 ? "" : "Open";
+            open-button := ToolbarButton {
+                is-dark: root.is-dark;
+                button-mode: root.button-mode;
+                button-width: root.button-mode == 1 ? 34px : 82px;
+                label: "Open";
                 primary: true;
                 icon: @image-url("icons/open.svg");
-                icon-size: 18px;
-                colorize-icon: true;
                 clicked => WebviewLogic.open_file();
             }
 
-            export-button := Button {
-                height: 34px;
-                text: root.button-mode == 1 ? "" : "Export";
+            export-button := ToolbarButton {
+                is-dark: root.is-dark;
+                button-mode: root.button-mode;
+                button-width: root.button-mode == 1 ? 34px : 84px;
+                label: "Export";
                 icon: @image-url("icons/export.svg");
-                icon-size: 18px;
-                colorize-icon: true;
                 clicked => { WebviewLogic.export-menu-request = WebviewLogic.export-menu-request + 1; }
             }
 
@@ -350,12 +400,12 @@ export component MyApp inherits Window {
 
             HorizontalBox {
                 spacing: 2px;
-                Button {
-                    height: 34px;
-                    text: root.button-mode == 1 ? "" : "Zoom out";
+                ToolbarButton {
+                    is-dark: root.is-dark;
+                    button-mode: root.button-mode;
+                    button-width: root.button-mode == 1 ? 34px : 94px;
+                    label: "Zoom out";
                     icon: @image-url("icons/zoom-out.svg");
-                    icon-size: 18px;
-                    colorize-icon: true;
                     clicked => { root.zoom-percent = max(50, root.zoom-percent - 10); }
                 }
 
@@ -375,22 +425,23 @@ export component MyApp inherits Window {
                     TouchArea { clicked => { root.zoom-percent = 100; } }
                 }
 
-                Button {
-                    height: 34px;
-                    text: root.button-mode == 1 ? "" : "Zoom in";
+                ToolbarButton {
+                    is-dark: root.is-dark;
+                    button-mode: root.button-mode;
+                    button-width: root.button-mode == 1 ? 34px : 82px;
+                    label: "Zoom in";
                     icon: @image-url("icons/zoom-in.svg");
-                    icon-size: 18px;
-                    colorize-icon: true;
                     clicked => { root.zoom-percent = min(200, root.zoom-percent + 10); }
                 }
             }
 
-            settings-button := Button {
-                height: 34px;
-                text: root.button-mode == 1 ? "" : "Settings";
+            settings-button := ToolbarButton {
+                is-dark: root.is-dark;
+                subtle: true;
+                button-mode: root.button-mode;
+                button-width: root.button-mode == 1 ? 34px : 88px;
+                label: "Settings";
                 icon: @image-url("icons/settings.svg");
-                icon-size: 18px;
-                colorize-icon: true;
                 clicked => { root.settings-open = !root.settings-open; }
             }
         }
