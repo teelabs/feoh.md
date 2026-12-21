@@ -227,10 +227,28 @@ fn code_copy_controls_match_the_reviewed_design() {
     assert!(html.contains("justify-content:center"));
     assert!(html.contains("--feoh-copy-active-bg:#e8f1fd"));
     assert!(html.contains("--feoh-copy-active-fg:#1e5fa7"));
-    assert!(html.contains("--feoh-copy-active-bg:#203c5b"));
     assert!(html.contains(".feoh-copy-icon::before,.feoh-copy-icon::after"));
     assert!(html.contains(".feoh-copy-code[data-copied=true] .feoh-copy-icon::before"));
     assert!(!html.contains("⧉"));
+}
+
+#[test]
+fn copied_state_uses_selected_dark_theme_palette() {
+    let dir = tempfile::tempdir().unwrap();
+    let page = render_document_with_options(
+        "```text\ncopy me\n```",
+        &source_path(dir.path()),
+        RenderOptions {
+            theme: RenderTheme::GitHubDark,
+            heading_ids: false,
+            copy_controls: true,
+            button_mode: ButtonMode::IconsAndText,
+        },
+    )
+    .unwrap();
+
+    assert!(page.html().contains("--feoh-copy-active-bg:#203c5b"));
+    assert!(page.html().contains("--feoh-copy-active-fg:#a9d0ff"));
 }
 
 #[test]
