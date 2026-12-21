@@ -1,0 +1,28 @@
+# Third-party notices
+
+## Slint Servo example
+
+The Slint-to-Servo adapter and initial UI structure in this prototype are based
+on Slint's `examples/servo`:
+
+<https://github.com/slint-ui/slint/tree/5fa335de646b0b0ef22f7dc500810da78354e6df/examples/servo>
+
+Copyright © SixtyFPS GmbH. Licensed under the MIT License. Source files adapted
+from that example retain their original copyright and SPDX headers.
+
+## Servo
+
+Servo browser engine, version 0.7.0, is licensed under MPL-2.0:
+
+<https://github.com/servo/servo>
+
+## Rusty File Dialog
+
+The file picker uses `rfd` 0.18.0, licensed under MIT:
+
+<https://github.com/PolyMeilex/rfd>
+
+## FeOH
+
+FeOH project code is licensed under MIT. The root project license applies to
+FeOH-authored portions of this prototype.

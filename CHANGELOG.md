@@ -6,8 +6,11 @@ All notable changes to feoh.md are documented here.
 
 ### Added
 
+- Add Open and theme controls, Ctrl+O file opening, and an HTML export menu to the Slint/Servo prototype.
 - Add representative CommonMark, GFM, and FeOH renderer fixtures, with GFM tagfilter support that retains HTML sanitization.
+- Document Linux distribution compatibility ranges and packaging portability options.
 - Add automated Linux release packages and installation documentation.
+- Add an isolated Slint + Servo feasibility prototype that uses FeOH's existing HTML renderer.
 
 - Initial Linux GTK4/WebKitGTK desktop viewer with command-line and file-picker opening, live reload, and external-link handling.
 - GFM rendering with sanitized HTML, GitHub Light/Dark themes, language-aware highlighting, Mermaid Tiny, and relative/remote image support.
@@ -20,6 +23,8 @@ All notable changes to feoh.md are documented here.
 - Follow the desktop color-scheme preference for the default theme and update the preview when it changes.
 
 ### Fixed
+
+- Fix ordered-list numbering in the Slint/Servo prototype and cover multi-item lists with non-default starts.
 
 - Release the current-document borrow before rerendering after a GTK theme change.
 - Defer the initial file-picker request until the viewer window has been presented.
