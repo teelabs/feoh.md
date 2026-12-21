@@ -78,6 +78,123 @@ pub enum Theme {
     Dark,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RenderTheme {
+    GitHubLight,
+    GitHubDark,
+    GitLabLight,
+    GitLabDark,
+    VsCodeLight,
+    VsCodeDark,
+    ObsidianLight,
+    ObsidianDark,
+}
+
+impl RenderTheme {
+    pub fn is_dark(self) -> bool {
+        matches!(
+            self,
+            Self::GitHubDark | Self::GitLabDark | Self::VsCodeDark | Self::ObsidianDark
+        )
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::GitHubLight => "light",
+            Self::GitHubDark => "dark",
+            Self::GitLabLight => "gitlab-light",
+            Self::GitLabDark => "gitlab-dark",
+            Self::VsCodeLight => "vscode-light",
+            Self::VsCodeDark => "vscode-dark",
+            Self::ObsidianLight => "obsidian-light",
+            Self::ObsidianDark => "obsidian-dark",
+        }
+    }
+
+    fn colors(
+        self,
+    ) -> Option<(
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+    )> {
+        match self {
+            Self::GitHubLight | Self::GitHubDark => None,
+            Self::GitLabLight => Some(("#ffffff", "#303030", "#626168", "#1068bf", "#f2f2f2")),
+            Self::GitLabDark => Some(("#1f1f1f", "#d1d1d1", "#a4a3a8", "#73afea", "#2b2b2b")),
+            Self::VsCodeLight => Some(("#ffffff", "#333333", "#6c6c6c", "#006ab1", "#f3f3f3")),
+            Self::VsCodeDark => Some(("#1e1e1e", "#d4d4d4", "#9d9d9d", "#3794ff", "#252526")),
+            Self::ObsidianLight => Some(("#ffffff", "#222222", "#707070", "#7857c5", "#f6f6f6")),
+            Self::ObsidianDark => Some(("#1c1c1c", "#dadada", "#999999", "#a88bea", "#282828")),
+        }
+    }
+
+    fn palette(
+        self,
+    ) -> (
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+    ) {
+        match self {
+            Self::GitHubLight => ("#ffffff", "#1f2328", "#656d76", "#0969da", "#f6f8fa"),
+            Self::GitHubDark => ("#0d1117", "#e6edf3", "#9198a1", "#4493f8", "#151b23"),
+            theme => theme.colors().expect("non-GitHub themes define a palette"),
+        }
+    }
+
+    fn style(self) -> &'static str {
+        match self {
+            Self::GitHubLight | Self::GitHubDark => "",
+            Self::GitLabLight | Self::GitLabDark => {
+                "body { font-family: 'GitLab Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; } h1,h2 { font-weight: 600; } pre { border: 1px solid var(--border); }"
+            }
+            Self::VsCodeLight | Self::VsCodeDark => {
+                "body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; } h1,h2 { font-weight: 600; } pre { border-radius: 3px; }"
+            }
+            Self::ObsidianLight | Self::ObsidianDark => {
+                "body { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.65; } .markdown-body { max-width: 850px; } h1,h2,h3 { font-weight: 600; }"
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ButtonMode {
+    IconsAndText,
+    IconsOnly,
+    TextOnly,
+}
+
+impl ButtonMode {
+    fn name(self) -> &'static str {
+        match self {
+            Self::IconsAndText => "icons-text",
+            Self::IconsOnly => "icons",
+            Self::TextOnly => "text",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct RenderOptions {
+    pub theme: RenderTheme,
+    pub heading_ids: bool,
+    pub copy_controls: bool,
+    pub button_mode: ButtonMode,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RenderHeading {
+    pub level: u8,
+    pub id: String,
+    pub title: String,
+}
+
 #[derive(Debug)]
 pub struct RenderError(std::io::Error);
 impl std::fmt::Display for RenderError {
@@ -104,6 +221,15 @@ impl RenderedPage {
     }
     pub fn has_mermaid(&self) -> bool {
         self.has_mermaid
+    }
+
+    pub fn headings(&self) -> Vec<RenderHeading> {
+        let document =
+            html5ever::parse_document(markup5ever_rcdom::RcDom::default(), Default::default())
+                .one(self.html.as_str());
+        let mut headings = Vec::new();
+        collect_headings(&document.document, &mut headings);
+        headings
     }
 
     pub fn export_to(&self, output: &Path) -> Result<(), RenderError> {
@@ -331,6 +457,45 @@ fn collect_images(node: &markup5ever_rcdom::Handle, out: &mut Vec<String>) {
     }
 }
 
+fn collect_headings(node: &markup5ever_rcdom::Handle, out: &mut Vec<RenderHeading>) {
+    use markup5ever_rcdom::NodeData;
+    if let NodeData::Element { name, attrs, .. } = &node.data {
+        let tag = name.local.to_string();
+        if let Some(level) = tag
+            .strip_prefix('h')
+            .and_then(|number| number.parse::<u8>().ok())
+            .filter(|level| (1..=6).contains(level))
+        {
+            let attributes = attrs.borrow();
+            if let Some(id) = attributes
+                .iter()
+                .find(|attribute| attribute.name.local.to_string() == "id")
+                .map(|attribute| attribute.value.to_string())
+            {
+                let mut title = String::new();
+                collect_text(node, &mut title);
+                let title = title.trim().to_owned();
+                if !title.is_empty() {
+                    out.push(RenderHeading { level, id, title });
+                }
+            }
+        }
+    }
+    for child in node.children.borrow().iter() {
+        collect_headings(child, out);
+    }
+}
+
+fn collect_text(node: &markup5ever_rcdom::Handle, out: &mut String) {
+    use markup5ever_rcdom::NodeData;
+    if let NodeData::Text { contents } = &node.data {
+        out.push_str(&contents.borrow());
+    }
+    for child in node.children.borrow().iter() {
+        collect_text(child, out);
+    }
+}
+
 fn local_image_path(src: &str, source: &Path) -> Option<PathBuf> {
     let parsed = Url::parse(src).ok();
     let resolved = if let Some(url) = parsed {
@@ -359,12 +524,35 @@ pub fn render_document(
     source_path: &Path,
     theme: Theme,
 ) -> Result<RenderedPage, RenderError> {
+    render_document_with_options(
+        markdown,
+        source_path,
+        RenderOptions {
+            theme: match theme {
+                Theme::Light => RenderTheme::GitHubLight,
+                Theme::Dark => RenderTheme::GitHubDark,
+            },
+            heading_ids: false,
+            copy_controls: false,
+            button_mode: ButtonMode::IconsAndText,
+        },
+    )
+}
+
+pub fn render_document_with_options(
+    markdown: &str,
+    source_path: &Path,
+    render_options: RenderOptions,
+) -> Result<RenderedPage, RenderError> {
     let mut options = Options::default();
     options.extension.table = true;
     options.extension.tasklist = true;
     options.extension.strikethrough = true;
     options.extension.autolink = true;
     options.extension.footnotes = true;
+    if render_options.heading_ids {
+        options.extension.header_id_prefix = Some(String::new());
+    }
     options.render.r#unsafe = true;
     options.render.github_pre_lang = true;
     let raw = if has_language_fence(markdown) {
@@ -379,6 +567,9 @@ pub fn render_document(
     let mut sanitizer = ammonia::Builder::default();
     sanitizer.add_tags(["input"]);
     sanitizer.add_tag_attributes("input", ["type", "checked", "disabled"]);
+    for heading in ["h1", "h2", "h3", "h4", "h5", "h6"] {
+        sanitizer.add_tag_attributes(heading, ["id"]);
+    }
     sanitizer.add_allowed_classes("pre", ["syntax-highlighting"]);
     sanitizer.add_allowed_classes(
         "code",
@@ -482,15 +673,43 @@ pub fn render_document(
             "identifier",
         ],
     );
-    let sanitized = sanitizer.clean(&raw).to_string();
+    let mut sanitized = sanitizer.clean(&raw).to_string();
+    if render_options.copy_controls {
+        sanitized = add_copy_controls(&sanitized);
+    }
     let has_mermaid = raw.contains("lang=\"mermaid\"") || raw.contains("language-mermaid");
-    let (theme_name, css) = match theme {
-        Theme::Light => ("light", GITHUB_LIGHT),
-        Theme::Dark => ("dark", GITHUB_DARK),
+    let theme_name = render_options.theme.name();
+    let base_css = if render_options.theme.is_dark() {
+        GITHUB_DARK
+    } else {
+        GITHUB_LIGHT
+    };
+    let css = render_options.theme.colors().map_or_else(
+        || base_css.to_owned(),
+        |(background, foreground, muted, link, code)| {
+            format!(
+                "{base_css}:root {{ color-scheme:{}; --bg:{background}; --fg:{foreground}; --muted:{muted}; --border:{muted}66; --link:{link}; --code:{code}; }} .syntax-highlighting .k,.syntax-highlighting .kd,.syntax-highlighting .kn,.syntax-highlighting .keyword,.syntax-highlighting .storage {{ color:{link}; }} .syntax-highlighting .s,.syntax-highlighting .s1,.syntax-highlighting .s2,.syntax-highlighting .string,.syntax-highlighting .character {{ color:{foreground}; }} .syntax-highlighting .n,.syntax-highlighting .nf,.syntax-highlighting .entity.name.function,.syntax-highlighting .support.function,.syntax-highlighting .constant.numeric,.syntax-highlighting .constant.language {{ color:{link}; }} .syntax-highlighting .comment,.syntax-highlighting .c,.syntax-highlighting .c1,.syntax-highlighting .cm {{ color:{muted}; }} {}",
+                if render_options.theme.is_dark() { "dark" } else { "light" }
+                , render_options.theme.style()
+            )
+        },
+    );
+    let mermaid_theme_options = if render_options.copy_controls {
+        let (background, foreground, muted, link, code) = render_options.theme.palette();
+        format!(
+            "theme:'{}',themeVariables:{{primaryColor:'{code}',primaryTextColor:'{foreground}',primaryBorderColor:'{muted}',lineColor:'{link}',secondaryColor:'{background}',tertiaryColor:'{code}',background:'{background}'}},",
+            if render_options.theme.is_dark() {
+                "dark"
+            } else {
+                "default"
+            }
+        )
+    } else {
+        String::new()
     };
     let mermaid_script = if has_mermaid {
         format!(
-            "<!--FEOH_MERMAID_START--><script>{MERMAID}</script><!--FEOH_MERMAID_END--><script>document.querySelectorAll('pre[lang=mermaid] > code,pre > code.language-mermaid').forEach(c=>{{const d=document.createElement('div');d.className='mermaid';d.dataset.source=c.textContent;d.textContent=c.textContent;c.parentElement.replaceWith(d)}});mermaid.initialize({{startOnLoad:false,securityLevel:'strict',maxTextSize:65536,maxEdges:500}});mermaid.run({{querySelector:'.mermaid'}}).catch(()=>document.querySelectorAll('.mermaid').forEach(d=>{{d.textContent=d.dataset.source||'Diagram could not be rendered';d.className='mermaid-error'}}));</script>"
+            "<!--FEOH_MERMAID_START--><script>{MERMAID}</script><!--FEOH_MERMAID_END--><script>document.querySelectorAll('pre[lang=mermaid] > code,pre > code.language-mermaid').forEach(c=>{{const d=document.createElement('div');d.className='mermaid';d.dataset.source=c.textContent;d.textContent=c.textContent;const pre=c.parentElement;const copy=pre.querySelector('.feoh-copy-code');if(copy){{copy.dataset.copySource=c.textContent;const wrap=document.createElement('div');wrap.className='feoh-diagram';wrap.append(copy,d);pre.replaceWith(wrap)}}else pre.replaceWith(d)}});mermaid.initialize({{startOnLoad:false,securityLevel:'strict',{mermaid_theme_options}maxTextSize:65536,maxEdges:500}});mermaid.run({{querySelector:'.mermaid'}}).catch(()=>document.querySelectorAll('.mermaid').forEach(d=>{{d.textContent=d.dataset.source||'Diagram could not be rendered';d.className='mermaid-error'}}));</script>"
         )
     } else {
         String::new()
@@ -510,8 +729,28 @@ pub fn render_document(
         })
         .map(|url| url.to_string())
         .unwrap_or_default();
+    let copy_script = if render_options.copy_controls {
+        "<script>document.querySelectorAll('.feoh-copy-code').forEach(button=>button.addEventListener('click',async()=>{const code=button.parentElement.querySelector('code');const diagram=button.parentElement.querySelector('.mermaid');const text=button.dataset.copySource||(code?code.textContent:(diagram?diagram.dataset.source:button.parentElement.textContent));try{await navigator.clipboard.writeText(text)}catch{const area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();document.execCommand('copy');area.remove()}button.dataset.copied='true';button.querySelector('.feoh-copy-label').textContent='Copied';setTimeout(()=>{button.dataset.copied='false';button.querySelector('.feoh-copy-label').textContent='Copy'},1200)}));</script>"
+    } else {
+        ""
+    };
+    let copy_css = if render_options.copy_controls {
+        String::from(
+            ".feoh-copy-code { float:right; margin:0 0 8px 8px; padding:3px 8px; color:var(--muted); background:var(--bg); border:1px solid var(--border); border-radius:4px; cursor:pointer; } .feoh-copy-code[data-copied=true] { color:var(--accent); } [data-button-mode=icons] .feoh-button-text { display:none; } [data-button-mode=text] .feoh-button-icon { display:none; }",
+        )
+    } else {
+        String::new()
+    };
+    let button_mode_attribute = if render_options.copy_controls {
+        format!(
+            " data-button-mode=\"{}\"",
+            render_options.button_mode.name()
+        )
+    } else {
+        String::new()
+    };
     let html = format!(
-        "<!doctype html><html lang=\"en\" data-theme=\"{theme_name}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data: https: http: file:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline';\"><base href=\"{base_url}\"><title>Markdown preview</title><style>{css}</style></head><body><article class=\"markdown-body\">{sanitized}</article>{mermaid_script}</body></html>"
+        "<!doctype html><html lang=\"en\" data-theme=\"{theme_name}\"{button_mode_attribute}><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data: https: http: file:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline';\"><base href=\"{base_url}\"><title>Markdown preview</title><style>{css}{copy_css}</style></head><body><article class=\"markdown-body\">{sanitized}</article>{mermaid_script}{copy_script}</body></html>"
     );
     Ok(RenderedPage {
         html,
@@ -519,6 +758,26 @@ pub fn render_document(
         source: source_path.to_path_buf(),
         source_base_url: base_url,
     })
+}
+
+fn add_copy_controls(html: &str) -> String {
+    let mut output = String::with_capacity(html.len() + 256);
+    let mut cursor = 0;
+    while let Some(relative_start) = html[cursor..].find("<pre") {
+        let start = cursor + relative_start;
+        let Some(relative_end) = html[start..].find('>') else {
+            break;
+        };
+        let content_start = start + relative_end + 1;
+        let Some(relative_close) = html[content_start..].find("</pre>") else {
+            break;
+        };
+        output.push_str(&html[cursor..content_start]);
+        output.push_str("<button type=\"button\" class=\"feoh-copy-code\" aria-label=\"Copy code\" title=\"Copy code\"><span class=\"feoh-button-icon\" aria-hidden=\"true\">⧉</span> <span class=\"feoh-button-text feoh-copy-label\">Copy</span></button>");
+        cursor = content_start + relative_close;
+    }
+    output.push_str(&html[cursor..]);
+    output
 }
 
 fn has_language_fence(markdown: &str) -> bool {

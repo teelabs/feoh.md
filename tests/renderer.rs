@@ -1,4 +1,6 @@
-use feoh_md::{Theme, render_document};
+use feoh_md::{
+    ButtonMode, RenderOptions, RenderTheme, Theme, render_document, render_document_with_options,
+};
 use std::fs;
 use std::path::Path;
 
@@ -124,6 +126,51 @@ fn uses_mermaid_only_when_a_mermaid_fence_is_present() {
     assert!(diagram.has_mermaid());
     assert!(diagram.html().contains("language-mermaid"));
     assert!(diagram.html().contains("securityLevel"));
+}
+
+#[test]
+fn servo_render_options_add_heading_ids_copy_controls_and_theme_presets() {
+    let dir = tempfile::tempdir().unwrap();
+    let page = render_document_with_options(
+        "# Setup\n\n## Setup\n\n```rust\nfn main() {}\n```\n\n```mermaid\ngraph TD; A-->B\n```",
+        &source_path(dir.path()),
+        RenderOptions {
+            theme: RenderTheme::ObsidianDark,
+            heading_ids: true,
+            copy_controls: true,
+            button_mode: ButtonMode::IconsAndText,
+        },
+    )
+    .unwrap();
+
+    assert!(page.html().contains("data-theme=\"obsidian-dark\""));
+    assert!(page.html().contains("id=\"setup\""));
+    assert!(page.html().contains("id=\"setup-1\""));
+    assert_eq!(page.headings().len(), 2);
+    assert_eq!(page.headings()[0].level, 1);
+    assert_eq!(page.headings()[1].level, 2);
+    assert_eq!(page.html().matches("class=\"feoh-copy-code\"").count(), 2);
+    assert!(page.html().contains("navigator.clipboard.writeText"));
+    assert!(page.html().contains("dataset.source"));
+    assert!(page.html().contains("data-button-mode=\"icons-text\""));
+    assert!(page.html().contains("primaryColor:'#282828'"));
+    assert!(page.html().contains("lineColor:'#a88bea'"));
+}
+
+#[test]
+fn default_renderer_keeps_legacy_heading_and_copy_output_unchanged() {
+    let dir = tempfile::tempdir().unwrap();
+    let page = render_document(
+        "# Setup\n\n```rust\nfn main() {}\n```",
+        &source_path(dir.path()),
+        Theme::Light,
+    )
+    .unwrap();
+
+    assert!(page.html().contains("data-theme=\"light\""));
+    assert!(!page.html().contains("data-button-mode"));
+    assert!(!page.html().contains("feoh-copy-code"));
+    assert!(!page.html().contains("id=\"setup\""));
 }
 
 #[test]

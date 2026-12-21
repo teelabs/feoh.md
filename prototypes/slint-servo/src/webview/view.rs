@@ -10,12 +10,13 @@ use winit::dpi::PhysicalSize;
 
 use euclid::Scale;
 
-use slint::{ComponentHandle, language::ColorScheme};
+use slint::ComponentHandle;
 
 use servo::{Servo, ServoBuilder, Theme, WebViewBuilder};
 
 use crate::{
-    CurrentDocument, MyApp, Palette, WebviewLogic,
+    CurrentDocument, MyApp, WebviewLogic,
+    settings::Settings,
     webview::{AppDelegate, ServoRenderingAdapter, SlintServoAdapter, Waker, WebViewEvents},
 };
 
@@ -64,6 +65,7 @@ impl WebView {
     pub fn initialize(
         app: MyApp,
         document: Rc<RefCell<CurrentDocument>>,
+        settings: Rc<RefCell<Settings>>,
         device: slint::wgpu_30::wgpu::Device,
         queue: slint::wgpu_30::wgpu::Queue,
     ) {
@@ -93,7 +95,7 @@ impl WebView {
 
         Self::spin_servo_event_loop(adapter.clone());
 
-        WebViewEvents::install(&app, adapter.clone(), document);
+        WebViewEvents::install(&app, adapter.clone(), document, settings);
     }
 
     /// Initializes the rendering adapter based on platform capabilities.
@@ -139,9 +141,12 @@ impl WebView {
     fn init_servo_builder(adapter: Rc<SlintServoAdapter>) -> Servo {
         let waker = Waker::new(adapter.waker_sender());
         let event_loop_waker = Box::new(waker);
-        ServoBuilder::default()
+        let servo = ServoBuilder::default()
             .event_loop_waker(event_loop_waker)
-            .build()
+            .build();
+        servo.set_preference("dom_async_clipboard_enabled", servo::PrefValue::Bool(true));
+        servo.set_preference("dom_exec_command_enabled", servo::PrefValue::Bool(true));
+        servo
     }
 
     /// Initializes the Servo WebView with the initial URL and configuration.
@@ -166,13 +171,8 @@ impl WebView {
         servo: Servo,
         rendering_adapter: Rc<Box<dyn ServoRenderingAdapter>>,
     ) {
-        let color_scheme = app.global::<Palette>().get_color_scheme();
         let document = document.borrow();
-        let initial_url = if color_scheme == ColorScheme::Dark {
-            document.dark_url.clone()
-        } else {
-            document.light_url.clone()
-        };
+        let initial_url = document.url.clone();
         app.global::<WebviewLogic>()
             .set_current_url(initial_url.clone().into());
 
@@ -189,13 +189,14 @@ impl WebView {
 
         webview.show();
 
-        let theme = if color_scheme == ColorScheme::Dark {
+        let theme = if document.theme.is_dark() {
             Theme::Dark
         } else {
             Theme::Light
         };
 
         webview.notify_theme_change(theme);
+        webview.set_page_zoom(1.0);
 
         let scale_factor = app.window().scale_factor();
         webview.set_hidpi_scale_factor(Scale::new(scale_factor));
