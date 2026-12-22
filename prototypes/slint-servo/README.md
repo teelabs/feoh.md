@@ -12,6 +12,20 @@ From the repository root:
 prototypes/slint-servo/scripts/cargo-limited.sh run --release --manifest-path prototypes/slint-servo/Cargo.toml -- prototypes/slint-servo/examples/preview-sample.md
 ```
 
+For faster local UI iterations, use:
+
+```sh
+prototypes/slint-servo/scripts/build-iteration.sh
+prototypes/slint-servo/target/release/feoh-slint-servo prototypes/slint-servo/examples/preview-sample.md
+```
+
+The iteration helper reuses release dependencies when Cargo's cache permits,
+while compiling the FeOH application crates without optimization or LTO. It
+uses the same resource guard. The executable in `target/release` is an
+iteration build after this command; run the normal guarded release build again
+before using it as an optimized release. The first iteration build can take
+longer when dependencies need rebuilding.
+
 Use the same helper for local test and Clippy commands. It checks for at least
 5 GiB available RAM and two logical CPUs before starting Cargo, then pins the
 compiler to one CPU and one Cargo job at reduced CPU and I/O priority. It warns
@@ -23,6 +37,19 @@ prototypes/slint-servo/scripts/cargo-limited.sh test --manifest-path prototypes/
 prototypes/slint-servo/scripts/cargo-limited.sh clippy --manifest-path prototypes/slint-servo/Cargo.toml --all-targets -- -D warnings
 prototypes/slint-servo/scripts/cargo-limited.sh build --release --manifest-path prototypes/slint-servo/Cargo.toml --bin feoh-slint-servo
 ```
+
+To check toolbar icon centers, zoom padding, and theme-menu interaction on an
+X11 desktop, install Python Xlib and Pillow, build the iteration executable,
+and run:
+
+```sh
+python3 prototypes/slint-servo/tests/toolbar_smoke.py --capture-dir /tmp/feoh-toolbar-smoke
+```
+
+The check opens the sample with temporary settings, moves the pointer while it
+exercises the menu, restores the pointer, and closes its window. It requires a
+window at least 1100 pixels wide. Visual review is still needed for the icon
+shapes and the overall design.
 
 The prototype writes the selected rendered page to a temporary HTML file and
 keeps it alive while Servo is running. The renderer's `<base>` URL continues to
