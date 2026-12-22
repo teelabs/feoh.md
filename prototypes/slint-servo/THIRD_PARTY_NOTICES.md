@@ -22,6 +22,11 @@ The file picker uses `rfd` 0.18.0, licensed under MIT:
 
 <https://github.com/PolyMeilex/rfd>
 
+## Mermaid SVG renderer
+
+The preview uses `mermaid-svg` 0.8.0, licensed under MIT. Its license is in
+`mermaid-svg-LICENSE.txt`.
+
 ## FeOH
 
 FeOH project code is licensed under MIT. The root project license applies to

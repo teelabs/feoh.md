@@ -134,7 +134,9 @@ impl RenderTheme {
         }
     }
 
-    fn palette(
+    /// Colors used for the document background, text, muted text, links and code.
+    #[doc(hidden)]
+    pub fn palette(
         self,
     ) -> (
         &'static str,
