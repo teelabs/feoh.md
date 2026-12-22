@@ -50,11 +50,10 @@ document.querySelectorAll("ol").forEach(function (list) {
 </script>"#;
 
 fn add_servo_ordered_list_markers(html: &str) -> String {
-    html.replacen(
-        "</body>",
-        &format!("{SERVO_ORDERED_LIST_MARKERS}</body>"),
-        1,
-    )
+    match html.rsplit_once("</body>") {
+        Some((body, tail)) => format!("{body}{SERVO_ORDERED_LIST_MARKERS}</body>{tail}"),
+        None => html.to_owned(),
+    }
 }
 
 pub fn main() {
@@ -299,6 +298,16 @@ fn setup_slint_with_wgpu() {
 #[cfg(test)]
 mod tests {
     use super::add_servo_ordered_list_markers;
+
+    #[test]
+    fn preserves_body_closing_text_inside_existing_script() {
+        let html = r#"<html><body><script>let template = "</body>";</script></body></html>"#;
+        let result = add_servo_ordered_list_markers(html);
+
+        assert!(result.contains(r#"<script>let template = "</body>";</script>"#));
+        assert!(result.ends_with("</script></body></html>"));
+        assert!(result.find("data-feoh-marker").unwrap() > result.find("let template").unwrap());
+    }
 
     #[test]
     fn adds_ordered_list_marker_fallback_to_servo_document() {
