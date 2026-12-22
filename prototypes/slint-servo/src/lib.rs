@@ -195,6 +195,7 @@ fn run(document: CurrentDocument, settings: Settings) {
     });
     app.set_zoom_percent(100);
     set_toc_headings(&app, &document.headings);
+    set_recent_files(&app, &settings.recent_files);
 
     let document = Rc::new(RefCell::new(document));
     let settings = Rc::new(RefCell::new(settings));
@@ -249,6 +250,22 @@ pub(crate) fn set_toc_headings(app: &MyApp, headings: &[feoh_md::RenderHeading])
             .unwrap_or_default()
             .into(),
     );
+}
+
+pub(crate) fn set_recent_files(app: &MyApp, recent_files: &[String]) {
+    let model = recent_files
+        .iter()
+        .filter_map(|url| {
+            let path = url::Url::parse(url).ok()?.to_file_path().ok()?;
+            let label = path.file_name()?.to_string_lossy().into_owned();
+            Some(RecentFile {
+                url: url.clone().into(),
+                label: label.into(),
+            })
+        })
+        .collect::<Vec<_>>();
+    app.global::<WebviewLogic>()
+        .set_recent_files(slint::ModelRc::new(slint::VecModel::from(model)));
 }
 
 #[cfg(target_os = "android")]

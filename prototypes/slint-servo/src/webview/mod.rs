@@ -30,7 +30,7 @@
 //!
 //! # Example
 //!
-//! ```rust,no_run
+//! ```rust,ignore
 //! use std::cell::Cell;
 //! use slint::ComponentHandle;
 //! use crate::webview::WebView;

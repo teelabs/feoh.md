@@ -1,7 +1,11 @@
 // Copyright © SixtyFPS GmbH <info@slint.dev>
 // SPDX-License-Identifier: MIT
 
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Duration,
+};
 
 use winit::dpi::PhysicalSize;
 
@@ -13,7 +17,8 @@ use url::Url;
 use servo::{DevicePixel, DevicePoint, DeviceVector2D, Scroll, Theme};
 
 use crate::{
-    CurrentDocument, MyApp, WebviewLogic, load_document_with_theme, set_toc_headings,
+    CurrentDocument, MyApp, WebviewLogic, load_document_with_theme, set_recent_files,
+    set_toc_headings,
     settings::{Settings, ThemeChoice, TocSide, button_mode_from_index},
     webview::SlintServoAdapter,
 };
@@ -262,80 +267,92 @@ impl<'a> WebViewEvents<'a> {
     ) {
         let app_weak = self.app.as_weak();
         let adapter_weak = Rc::downgrade(&self.adapter);
+        let picker_active = Rc::new(Cell::new(false));
+        let picker_active_for_open = picker_active.clone();
         let document_for_open = document.clone();
         let settings_for_open = settings.clone();
         self.app.global::<WebviewLogic>().on_open_file(move || {
-            let app_weak = app_weak.clone();
+            if picker_active_for_open.replace(true) {
+                return;
+            }
+            let app_weak_for_task = app_weak.clone();
             let adapter_weak = adapter_weak.clone();
             let document = document_for_open.clone();
             let settings = settings_for_open.clone();
-            slint::spawn_local(async move {
+            let picker_active_for_task = picker_active_for_open.clone();
+            let spawn_result = slint::spawn_local(async move {
                 let Some(file) = rfd::AsyncFileDialog::new()
                     .set_title("Open Markdown file")
                     .add_filter("Markdown", &["md", "markdown"])
                     .pick_file()
                     .await
                 else {
+                    picker_active_for_task.set(false);
                     return;
                 };
+                picker_active_for_task.set(false);
                 let path = file.path().to_path_buf();
-                let markdown = match std::fs::read_to_string(&path) {
-                    Ok(markdown) => markdown,
-                    Err(error) => {
-                        eprintln!("Could not read {}: {error}", path.display());
-                        return;
-                    }
+                let Some(app) = app_weak_for_task.upgrade() else {
+                    return;
                 };
-                let settings_snapshot = *settings.borrow();
-                let render_theme = settings_snapshot.theme.render_theme();
-                let rendered = match load_document_with_theme(
-                    &path,
-                    markdown.clone(),
-                    render_theme,
-                    settings_snapshot.button_mode,
-                ) {
-                    Ok(rendered) => rendered,
-                    Err(error) => {
-                        eprintln!("Could not render {}: {error}", path.display());
-                        return;
-                    }
+                let adapter = upgrade_adapter(&adapter_weak);
+                if let Err(error) = open_document_path(&path, &app, &adapter, &document, &settings)
+                {
+                    eprintln!("Could not open {}: {error}", path.display());
+                }
+            });
+            if let Err(error) = spawn_result {
+                picker_active_for_open.set(false);
+                eprintln!("Could not start Markdown file picker: {error}");
+            }
+        });
+
+        let app_weak = self.app.as_weak();
+        let adapter_weak = Rc::downgrade(&self.adapter);
+        let document_for_recent = document.clone();
+        let settings_for_recent = settings.clone();
+        self.app
+            .global::<WebviewLogic>()
+            .on_open_recent_file(move |file_url| {
+                let Ok(url) = Url::parse(file_url.as_str()) else {
+                    return;
+                };
+                let Ok(path) = url.to_file_path() else {
+                    return;
                 };
                 let Some(app) = app_weak.upgrade() else {
                     return;
                 };
-                let url = rendered.url.clone();
-                let theme = rendered.theme;
-                set_toc_headings(&app, &rendered.headings);
-                *document.borrow_mut() = rendered;
-                let title = path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .unwrap_or("Markdown preview");
-                app.set_document_title(title.into());
-                app.global::<WebviewLogic>()
-                    .set_current_url(url.clone().into());
                 let adapter = upgrade_adapter(&adapter_weak);
-                let webview = adapter.webview();
-                webview.load(Url::parse(&url).expect("invalid rendered HTML URL"));
-                if theme != feoh_md::RenderTheme::System {
-                    webview.notify_theme_change(if theme.is_dark() {
-                        Theme::Dark
-                    } else {
-                        Theme::Light
-                    });
+                if let Err(error) = open_document_path(
+                    &path,
+                    &app,
+                    &adapter,
+                    &document_for_recent,
+                    &settings_for_recent,
+                ) {
+                    eprintln!("Could not open recent file {}: {error}", path.display());
                 }
-                app.set_zoom_percent(100);
-                webview.set_page_zoom(1.0);
-            })
-            .expect("Failed to spawn Markdown file picker");
-        });
+            });
 
+        let export_busy = Rc::new(Cell::new(false));
+        let app_weak = self.app.as_weak();
         self.app.global::<WebviewLogic>().on_export_html(move || {
+            if export_busy.replace(true) {
+                return;
+            }
+            let app_weak_for_task = app_weak.clone();
             let document = document.clone();
             let settings = settings.clone();
-            let settings_snapshot = *settings.borrow();
-            let theme = settings_snapshot.theme.render_theme();
-            slint::spawn_local(async move {
+            let export_busy_for_task = export_busy.clone();
+            let spawn_result = slint::spawn_local(async move {
+                let Some(app) = app_weak_for_task.upgrade() else {
+                    export_busy_for_task.set(false);
+                    return;
+                };
+                let global = app.global::<WebviewLogic>();
+                global.set_export_busy(true);
+                global.set_export_status("Choose export location…".into());
                 let (source_path, markdown) = {
                     let document = document.borrow();
                     (document.path.clone(), document.markdown.clone())
@@ -353,25 +370,61 @@ impl<'a> WebViewEvents<'a> {
                     .save_file()
                     .await
                 else {
+                    export_busy_for_task.set(false);
+                    global.set_export_busy(false);
+                    global.set_export_status("".into());
                     return;
                 };
-                match feoh_md::render_document_with_options(
-                    &markdown,
-                    &source_path,
-                    feoh_md::RenderOptions {
-                        theme,
-                        heading_ids: true,
-                        copy_controls: true,
-                        button_mode: settings_snapshot.button_mode,
-                    },
-                )
-                .and_then(|page| page.export_to(file.path()))
-                {
-                    Ok(()) => {}
-                    Err(error) => eprintln!("Could not export HTML: {error}"),
+                let output_path = file.path().to_path_buf();
+                let settings_snapshot = settings.borrow().clone();
+                let theme = settings_snapshot.theme.render_theme();
+                global.set_export_status("Exporting HTML…".into());
+                let result = smol::unblock(move || {
+                    feoh_md::render_document_with_options(
+                        &markdown,
+                        &source_path,
+                        feoh_md::RenderOptions {
+                            theme,
+                            heading_ids: true,
+                            copy_controls: true,
+                            button_mode: settings_snapshot.button_mode,
+                        },
+                    )
+                    .map_err(|error| error.to_string())?
+                    .export_to(&output_path)
+                    .map_err(|error| error.to_string())
+                })
+                .await;
+                let status = match result {
+                    Ok(()) => "Export complete",
+                    Err(error) => {
+                        eprintln!("Could not export HTML: {error}");
+                        "Export failed"
+                    }
+                };
+                global.set_export_busy(false);
+                global.set_export_status(status.into());
+                export_busy_for_task.set(false);
+                let app_weak = app.as_weak();
+                let status = status.to_owned();
+                slint::Timer::single_shot(Duration::from_secs(4), move || {
+                    if let Some(app) = app_weak.upgrade() {
+                        let global = app.global::<WebviewLogic>();
+                        if global.get_export_status().as_str() == status {
+                            global.set_export_status("".into());
+                        }
+                    }
+                });
+            });
+            if let Err(error) = spawn_result {
+                export_busy.set(false);
+                eprintln!("Could not start HTML export dialog: {error}");
+                if let Some(app) = app_weak.upgrade() {
+                    app.global::<WebviewLogic>().set_export_busy(false);
+                    app.global::<WebviewLogic>()
+                        .set_export_status("Export could not start".into());
                 }
-            })
-            .expect("Failed to spawn HTML export dialog");
+            }
         });
     }
 }
@@ -380,6 +433,52 @@ fn save_settings(settings: &Rc<RefCell<Settings>>) {
     if let Err(error) = settings.borrow().save() {
         eprintln!("Could not save viewer settings: {error}");
     }
+}
+
+fn open_document_path(
+    path: &std::path::Path,
+    app: &MyApp,
+    adapter: &Rc<SlintServoAdapter>,
+    document: &Rc<RefCell<CurrentDocument>>,
+    settings: &Rc<RefCell<Settings>>,
+) -> Result<(), String> {
+    let markdown = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+    let settings_snapshot = settings.borrow().clone();
+    let rendered = load_document_with_theme(
+        path,
+        markdown,
+        settings_snapshot.theme.render_theme(),
+        settings_snapshot.button_mode,
+    )?;
+
+    let url = rendered.url.clone();
+    let theme = rendered.theme;
+    set_toc_headings(app, &rendered.headings);
+    *document.borrow_mut() = rendered;
+
+    let title = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("Markdown preview");
+    app.set_document_title(title.into());
+    app.global::<WebviewLogic>()
+        .set_current_url(url.clone().into());
+    let webview = adapter.webview();
+    webview.load(Url::parse(&url).map_err(|error| error.to_string())?);
+    if theme != feoh_md::RenderTheme::System {
+        webview.notify_theme_change(if theme.is_dark() {
+            Theme::Dark
+        } else {
+            Theme::Light
+        });
+    }
+    app.set_zoom_percent(100);
+    webview.set_page_zoom(1.0);
+
+    settings.borrow_mut().record_recent_file(path);
+    save_settings(settings);
+    set_recent_files(app, &settings.borrow().recent_files);
+    Ok(())
 }
 
 fn refresh_document(

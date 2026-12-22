@@ -9,16 +9,31 @@ with Slint and Servo. It does not change the released application.
 From the repository root:
 
 ```sh
-cargo run --release --manifest-path prototypes/slint-servo/Cargo.toml -- prototypes/slint-servo/examples/preview-sample.md
+prototypes/slint-servo/scripts/cargo-limited.sh run --release --manifest-path prototypes/slint-servo/Cargo.toml -- prototypes/slint-servo/examples/preview-sample.md
+```
+
+Use the same helper for local test and Clippy commands. It checks for at least
+5 GiB available RAM and two logical CPUs before starting Cargo, then pins the
+compiler to one CPU and one Cargo job at reduced CPU and I/O priority. It warns
+and exits without starting Cargo when the minimum is not met. Formatting checks
+do not compile and can run directly through Cargo.
+
+```sh
+prototypes/slint-servo/scripts/cargo-limited.sh test --manifest-path prototypes/slint-servo/Cargo.toml
+prototypes/slint-servo/scripts/cargo-limited.sh clippy --manifest-path prototypes/slint-servo/Cargo.toml --all-targets -- -D warnings
+prototypes/slint-servo/scripts/cargo-limited.sh build --release --manifest-path prototypes/slint-servo/Cargo.toml --bin feoh-slint-servo
 ```
 
 The prototype writes the selected rendered page to a temporary HTML file and
 keeps it alive while Servo is running. The renderer's `<base>` URL continues to
 point at the Markdown file's directory, so relative local image links resolve.
-Use Open or Ctrl+O to load another Markdown file. The theme selector includes
+Use the Open menu or Ctrl+O to load another Markdown file; the menu retains the
+five most recently opened files between launches. The theme selector includes
 System, GitHub Light/Dark, GitLab Light/Dark, VS Code Markdown Preview
 Light/Dark, and Obsidian's built-in Light/Dark appearance. Export or Ctrl+X
 opens the HTML export menu.
+Choosing HTML opens a save dialog and the footer briefly reports export progress
+and completion.
 
 The header has zoom out, reset to 100%, and zoom in controls. Settings lets you
 show or hide the H1–H6 table of contents, move it to either side, and choose

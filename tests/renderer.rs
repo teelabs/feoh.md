@@ -228,6 +228,9 @@ fn code_copy_controls_match_the_reviewed_design() {
     assert!(html.contains("--feoh-copy-active-bg:#e8f1fd"));
     assert!(html.contains("--feoh-copy-active-fg:#1e5fa7"));
     assert!(html.contains(".feoh-copy-icon::before,.feoh-copy-icon::after"));
+    assert!(html.contains(".feoh-copy-code:hover"));
+    assert!(html.contains("background:#3775b5"));
+    assert!(html.contains("cursor:pointer"));
     assert!(html.contains(".feoh-copy-code[data-copied=true] .feoh-copy-icon::before"));
     assert!(!html.contains("⧉"));
 }
