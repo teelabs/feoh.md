@@ -23,6 +23,8 @@ All notable changes to feoh.md are documented here.
 
 ### Changed
 
+- Add a resource-limited iteration build for Slint/Servo UI work.
+
 - Align Focus Stage controls and affordances, clarify the TOC label, remove the redundant reading-view label, and place the blank footer divider at its top edge.
 - Match the Slint/Servo shell to the approved Focus Stage layout, with system-driven shell colors, compact segmented settings, and a blank footer.
 - Apply the System appearance consistently from first launch across the Slint shell and Servo preview.
@@ -30,6 +32,10 @@ All notable changes to feoh.md are documented here.
 - Follow the desktop color-scheme preference for the default theme and update the preview when it changes.
 
 ### Fixed
+
+- Preserve embedded Mermaid scripts when adding ordered-list markers in the Servo viewer.
+
+- Match the Slint theme menu to the shell popovers and refine toolbar icon balance.
 
 - Standardize Slint/Servo shell icon sizing and visual centering, including the Open folder glyph.
 - Fix toolbar icon sizing and padding, zoom-reset hover feedback, Settings cog shape, and the code-copy hover state.

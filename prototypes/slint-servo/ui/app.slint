@@ -1,7 +1,7 @@
 // Copyright © SixtyFPS GmbH <info@slint.dev>
 // SPDX-License-Identifier: MIT
 
-import { VerticalBox, HorizontalBox, ComboBox, Palette, ScrollView } from "std-widgets.slint";
+import { VerticalBox, HorizontalBox, Palette, ScrollView } from "std-widgets.slint";
 import { Webview, WebviewLogic, Heading, RecentFile } from "../src/webview/webview.slint";
 
 export { WebviewLogic } from "../src/webview/webview.slint";
@@ -31,18 +31,25 @@ component ToolbarButton inherits Rectangle {
         : (root.subtle ? #00000000 : (root.hovered ? (root.is-dark ? #2a4059 : #f5f9fd) : (root.is-dark ? #1e3045 : #ffffff)));
 
     HorizontalBox {
+        padding: 0px;
         padding-left: root.button-mode == 1 ? 0px : 10px;
         padding-right: root.button-mode == 1 ? 0px : 10px;
         spacing: 7px;
         alignment: center;
 
-        if root.button-mode != 2: Image {
-            source: root.icon;
-            colorize: root.icon-foreground;
+        if root.button-mode != 2: Rectangle {
             width: 18px;
-            height: 18px;
+            height: 34px;
+            Image {
+                y: 8px;
+                width: 18px;
+                height: 18px;
+                source: root.icon;
+                colorize: root.icon-foreground;
+            }
         }
         if root.button-mode != 1: Text {
+            height: 34px;
             text: root.label;
             color: root.foreground;
             font-size: 12px;
@@ -60,6 +67,7 @@ component ToolbarButton inherits Rectangle {
 component MenuRow inherits Rectangle {
     in property <string> label;
     in property <bool> is-dark;
+    in property <bool> selected: false;
     callback clicked();
 
     property <bool> hovered: touch-area.has-hover;
@@ -67,7 +75,7 @@ component MenuRow inherits Rectangle {
     height: 31px;
     horizontal-stretch: 1;
     border-radius: 5px;
-    background: root.hovered ? (root.is-dark ? #293e55 : #eff4fa) : #00000000;
+    background: root.selected ? (root.is-dark ? #203c5b : #e8f1fd) : (root.hovered ? (root.is-dark ? #293e55 : #eff4fa) : #00000000);
 
     Text {
         x: 8px;
@@ -419,6 +427,7 @@ export component MyApp inherits Window {
     in-out property <int> toc-side: 0;
     in-out property <int> zoom-percent: 100;
     in-out property <int> active-popover: 0;
+    property <[string]> theme-names: ["System", "GitHub Light", "GitHub Dark", "GitLab Light", "GitLab Dark", "VS Code Light", "VS Code Dark", "Obsidian Light", "Obsidian Dark"];
     property <int> export-menu-request: WebviewLogic.export-menu-request;
     property <bool> is-dark: Palette.color-scheme == ColorScheme.dark;
 
@@ -443,8 +452,13 @@ export component MyApp inherits Window {
         padding: 0px;
         spacing: 0px;
 
-        HorizontalBox {
+        Rectangle {
             height: 60px;
+            HorizontalBox {
+            y: 13px;
+            width: parent.width;
+            height: 34px;
+            padding: 0px;
             padding-left: 18px;
             padding-right: 18px;
             spacing: 8px;
@@ -478,7 +492,10 @@ export component MyApp inherits Window {
                     }
                 }
             }
-            Rectangle { width: 1px; height: 24px; background: root.shell-line; }
+            Rectangle {
+                width: 1px; height: 34px;
+                Rectangle { y: 5px; width: 1px; height: 24px; background: root.shell-line; }
+            }
 
             open-button := ToolbarButton {
                 is-dark: root.is-dark;
@@ -499,22 +516,41 @@ export component MyApp inherits Window {
                 clicked => { WebviewLogic.export-menu-request = WebviewLogic.export-menu-request + 1; }
             }
 
-            theme-selector := ComboBox {
+            theme-selector := Rectangle {
                 width: 142px;
                 height: 34px;
-                model: ["System", "GitHub Light", "GitHub Dark", "GitLab Light", "GitLab Dark", "VS Code Light", "VS Code Dark", "Obsidian Light", "Obsidian Dark"];
-                current-index: root.theme-index;
-                changed current-index => { root.theme-index = self.current-index; }
+                border-width: 1px;
+                border-radius: 7px;
+                border-color: root.is-dark ? #40566e : #cad7e5;
+                background: theme-touch.has-hover ? (root.is-dark ? #2a4059 : #f5f9fd) : (root.is-dark ? #1e3045 : #ffffff);
+                Text {
+                    x: 10px; width: parent.width - 30px; height: parent.height;
+                    text: root.theme-names[root.theme-index];
+                    color: root.is-dark ? #e0eaf5 : #344a62;
+                    font-size: 12px; font-weight: 600; vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    x: parent.width - 20px; width: 12px; height: parent.height;
+                    text: "⌄"; color: root.is-dark ? #aec5dd : #53677e;
+                    vertical-alignment: center; horizontal-alignment: center;
+                }
+                theme-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.active-popover = root.active-popover == 4 ? 0 : 4; }
+                }
             }
 
             Rectangle { horizontal-stretch: 1; }
 
             HorizontalBox {
+                height: 34px;
+                padding: 0px;
                 spacing: 2px;
                 ToolbarButton {
                     is-dark: root.is-dark;
                     button-mode: root.button-mode;
-                    button-width: root.button-mode == 1 ? 34px : 96px;
+                    button-width: root.button-mode == 1 ? 34px : 110px;
                     label: "Zoom out";
                     icon: @image-url("icons/zoom-out.svg");
                     clicked => { root.zoom-percent = max(50, root.zoom-percent - 10); }
@@ -546,7 +582,7 @@ export component MyApp inherits Window {
                 ToolbarButton {
                     is-dark: root.is-dark;
                     button-mode: root.button-mode;
-                    button-width: root.button-mode == 1 ? 34px : 90px;
+                    button-width: root.button-mode == 1 ? 34px : 102px;
                     label: "Zoom in";
                     icon: @image-url("icons/zoom-in.svg");
                     clicked => { root.zoom-percent = min(200, root.zoom-percent + 10); }
@@ -561,6 +597,7 @@ export component MyApp inherits Window {
                 label: "Settings";
                 icon: @image-url("icons/settings.svg");
                 clicked => { root.active-popover = root.active-popover == 3 ? 0 : 3; }
+            }
             }
         }
 
@@ -680,6 +717,27 @@ export component MyApp inherits Window {
         export-html => {
             root.active-popover = 0;
             WebviewLogic.export_html();
+        }
+    }
+
+    if root.active-popover == 4: Rectangle {
+        x: max(12px, theme-selector.absolute-position.x);
+        y: theme-selector.absolute-position.y + theme-selector.height + 6px;
+        z: 11; width: 190px; height: 327px;
+        border-width: 1px; border-radius: 9px;
+        border-color: root.is-dark ? #3a5068 : #dbe4ee;
+        background: root.is-dark ? #1c2d41 : #ffffff;
+        VerticalBox {
+            padding: 8px; spacing: 3px;
+            MenuRow { is-dark: root.is-dark; label: root.theme-names[0]; selected: root.theme-index == 0; clicked => { root.theme-index = 0; root.active-popover = 0; } }
+            MenuRow { is-dark: root.is-dark; label: root.theme-names[1]; selected: root.theme-index == 1; clicked => { root.theme-index = 1; root.active-popover = 0; } }
+            MenuRow { is-dark: root.is-dark; label: root.theme-names[2]; selected: root.theme-index == 2; clicked => { root.theme-index = 2; root.active-popover = 0; } }
+            MenuRow { is-dark: root.is-dark; label: root.theme-names[3]; selected: root.theme-index == 3; clicked => { root.theme-index = 3; root.active-popover = 0; } }
+            MenuRow { is-dark: root.is-dark; label: root.theme-names[4]; selected: root.theme-index == 4; clicked => { root.theme-index = 4; root.active-popover = 0; } }
+            MenuRow { is-dark: root.is-dark; label: root.theme-names[5]; selected: root.theme-index == 5; clicked => { root.theme-index = 5; root.active-popover = 0; } }
+            MenuRow { is-dark: root.is-dark; label: root.theme-names[6]; selected: root.theme-index == 6; clicked => { root.theme-index = 6; root.active-popover = 0; } }
+            MenuRow { is-dark: root.is-dark; label: root.theme-names[7]; selected: root.theme-index == 7; clicked => { root.theme-index = 7; root.active-popover = 0; } }
+            MenuRow { is-dark: root.is-dark; label: root.theme-names[8]; selected: root.theme-index == 8; clicked => { root.theme-index = 8; root.active-popover = 0; } }
         }
     }
 
