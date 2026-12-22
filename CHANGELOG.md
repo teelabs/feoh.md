@@ -6,6 +6,8 @@ All notable changes to feoh.md are documented here.
 
 ### Added
 
+- Add a persistent five-file recent list to the Slint/Servo Open menu, plus guarded file-picker and HTML-export interactions with visible export status.
+- Add a local Cargo helper that checks minimum memory and CPU availability and limits compilation to one CPU/job at reduced priority.
 - Polish the Slint/Servo TOC and settings popover, and replace toolbar and copy symbols with consistent outline icons.
 - Add Open and theme controls, Ctrl+O file opening, and an HTML export menu to the Slint/Servo prototype.
 - Add persistent H1–H6 navigation and button settings, resettable zoom controls, GitLab/VS Code/Obsidian rendering presets, and code-copy buttons to the Slint/Servo prototype.
@@ -21,6 +23,7 @@ All notable changes to feoh.md are documented here.
 
 ### Changed
 
+- Align Focus Stage controls and affordances, clarify the TOC label, remove the redundant reading-view label, and place the blank footer divider at its top edge.
 - Match the Slint/Servo shell to the approved Focus Stage layout, with system-driven shell colors, compact segmented settings, and a blank footer.
 - Apply the System appearance consistently from first launch across the Slint shell and Servo preview.
 - Name the executable `feoh`, brand the window `FeOH.md`, and show the open filename in its title.
@@ -28,6 +31,8 @@ All notable changes to feoh.md are documented here.
 
 ### Fixed
 
+- Fix toolbar icon sizing and padding, zoom-reset hover feedback, Settings cog shape, and the code-copy hover state.
+- Mark the standalone Servo embedding example as ignored in module docs because it depends on the binary UI crate.
 - Match the Slint toolbar button colors and outline icons to the approved Focus Stage prototype, and render the code-copy icon consistently in Servo.
 - Resolve the Slint/Servo shell palette from the platform at startup so system colors and controls agree on first launch.
 - Keep the renderer copy control fixed in size and alignment, with copied feedback matching the active shell's TOC selection.

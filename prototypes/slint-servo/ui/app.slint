@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { VerticalBox, HorizontalBox, ComboBox, Palette, ScrollView } from "std-widgets.slint";
-import { Webview, WebviewLogic, Heading } from "../src/webview/webview.slint";
+import { Webview, WebviewLogic, Heading, RecentFile } from "../src/webview/webview.slint";
 
 export { WebviewLogic } from "../src/webview/webview.slint";
 export { Palette } from "std-widgets.slint";
@@ -39,8 +39,8 @@ component ToolbarButton inherits Rectangle {
         if root.button-mode != 2: Image {
             source: root.icon;
             colorize: root.icon-foreground;
-            width: 18px;
-            height: 18px;
+            width: 17px;
+            height: 17px;
         }
         if root.button-mode != 1: Text {
             text: root.label;
@@ -54,6 +54,126 @@ component ToolbarButton inherits Rectangle {
     touch-area := TouchArea {
         mouse-cursor: pointer;
         clicked => root.clicked();
+    }
+}
+
+component MenuRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> is-dark;
+    callback clicked();
+
+    property <bool> hovered: touch-area.has-hover;
+
+    height: 31px;
+    horizontal-stretch: 1;
+    border-radius: 5px;
+    background: root.hovered ? (root.is-dark ? #293e55 : #eff4fa) : #00000000;
+
+    Text {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text: root.label;
+        color: root.is-dark ? #d5e1ed : #41566d;
+        font-size: 11px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    touch-area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => root.clicked();
+    }
+}
+
+component OpenPopover inherits Rectangle {
+    in property <bool> is-dark;
+    in property <[RecentFile]> recent-files;
+    callback choose-file();
+    callback open-recent(url: string);
+
+    width: 236px;
+    height: root.recent-files.length == 0
+        ? 131px
+        : 97px + root.recent-files.length * 34px;
+    border-width: 1px;
+    border-color: root.is-dark ? #3a5068 : #dbe4ee;
+    border-radius: 9px;
+    background: root.is-dark ? #1c2d41 : #ffffff;
+
+    VerticalBox {
+        padding: 8px;
+        spacing: 3px;
+
+        Text {
+            text: "OPEN DOCUMENT";
+            color: root.is-dark ? #94a8bd : #8190a1;
+            font-size: 9px;
+            font-weight: 700;
+            vertical-alignment: center;
+            height: 20px;
+        }
+        MenuRow {
+            is-dark: root.is-dark;
+            label: "Open Markdown file…";
+            clicked => root.choose-file();
+        }
+        Rectangle {
+            height: 1px;
+            background: root.is-dark ? #34495f : #e7edf3;
+        }
+        Text {
+            text: "RECENT";
+            color: root.is-dark ? #94a8bd : #8190a1;
+            font-size: 9px;
+            font-weight: 700;
+            vertical-alignment: center;
+            height: 20px;
+        }
+        if root.recent-files.length == 0: Text {
+            text: "No recent files";
+            color: root.is-dark ? #94a8bd : #8190a1;
+            font-size: 11px;
+            vertical-alignment: center;
+            height: 31px;
+            x: 8px;
+        }
+        for recent in root.recent-files: MenuRow {
+            is-dark: root.is-dark;
+            label: recent.label;
+            clicked => root.open-recent(recent.url);
+        }
+    }
+}
+
+component ExportPopover inherits Rectangle {
+    in property <bool> is-dark;
+    callback export-html();
+
+    width: 220px;
+    height: 70px;
+    border-width: 1px;
+    border-color: root.is-dark ? #3a5068 : #dbe4ee;
+    border-radius: 9px;
+    background: root.is-dark ? #1c2d41 : #ffffff;
+
+    VerticalBox {
+        padding: 7px;
+        spacing: 2px;
+        Text {
+            text: "EXPORT DOCUMENT";
+            color: root.is-dark ? #94a8bd : #8190a1;
+            font-size: 9px;
+            font-weight: 700;
+            vertical-alignment: center;
+            height: 22px;
+            x: 1px;
+        }
+        MenuRow {
+            is-dark: root.is-dark;
+            label: WebviewLogic.export_busy ? "Exporting HTML…" : "Export as HTML";
+            clicked => { if !WebviewLogic.export_busy { root.export-html(); } }
+        }
     }
 }
 
@@ -86,7 +206,7 @@ component TocPanel inherits Rectangle {
             spacing: 4px;
 
             Text {
-                text: "ON THIS PAGE";
+                text: "ON THIS DOCUMENT";
                 color: Palette.foreground;
                 font-size: 10px;
                 font-weight: 700;
@@ -298,7 +418,7 @@ export component MyApp inherits Window {
     in-out property <bool> toc-visible: true;
     in-out property <int> toc-side: 0;
     in-out property <int> zoom-percent: 100;
-    in-out property <bool> settings-open: false;
+    in-out property <int> active-popover: 0;
     property <int> export-menu-request: WebviewLogic.export-menu-request;
     property <bool> is-dark: Palette.color-scheme == ColorScheme.dark;
 
@@ -313,20 +433,8 @@ export component MyApp inherits Window {
     title: "FeOH.md — " + root.document-title;
     background: root.shell-panel;
 
-    export-menu-area := ContextMenuArea {
-        export-menu := Menu {
-            MenuItem {
-                title: "Export HTML";
-                activated => WebviewLogic.export_html();
-            }
-        }
-    }
-
     changed export-menu-request => {
-        export-menu-area.show({
-            x: export-button.absolute-position.x,
-            y: export-button.absolute-position.y + export-button.height,
-        });
+        root.active-popover = root.active-popover == 2 ? 0 : 2;
     }
     changed theme-index => WebviewLogic.theme_choice(root.theme-index);
     changed zoom-percent => WebviewLogic.zoom_changed(root.zoom-percent);
@@ -364,6 +472,8 @@ export component MyApp inherits Window {
                         color: Palette.foreground;
                         font-size: 16px;
                         font-weight: 700;
+                        height: 30px;
+                        vertical-alignment: center;
                     }
                 }
             }
@@ -376,7 +486,7 @@ export component MyApp inherits Window {
                 label: "Open";
                 primary: true;
                 icon: @image-url("icons/open.svg");
-                clicked => WebviewLogic.open_file();
+                clicked => { root.active-popover = root.active-popover == 1 ? 0 : 1; }
             }
 
             export-button := ToolbarButton {
@@ -403,7 +513,7 @@ export component MyApp inherits Window {
                 ToolbarButton {
                     is-dark: root.is-dark;
                     button-mode: root.button-mode;
-                    button-width: root.button-mode == 1 ? 34px : 94px;
+                    button-width: root.button-mode == 1 ? 34px : 96px;
                     label: "Zoom out";
                     icon: @image-url("icons/zoom-out.svg");
                     clicked => { root.zoom-percent = max(50, root.zoom-percent - 10); }
@@ -412,6 +522,10 @@ export component MyApp inherits Window {
                 Rectangle {
                     width: 44px;
                     height: 34px;
+                    border-radius: 6px;
+                    background: reset-zoom.has-hover
+                        ? (root.is-dark ? #2a4059 : #eff4fa)
+                        : #00000000;
                     Text {
                         text: root.zoom-percent + "%";
                         color: Palette.foreground;
@@ -422,13 +536,16 @@ export component MyApp inherits Window {
                         width: 100%;
                         height: 100%;
                     }
-                    TouchArea { clicked => { root.zoom-percent = 100; } }
+                    reset-zoom := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.zoom-percent = 100; }
+                    }
                 }
 
                 ToolbarButton {
                     is-dark: root.is-dark;
                     button-mode: root.button-mode;
-                    button-width: root.button-mode == 1 ? 34px : 82px;
+                    button-width: root.button-mode == 1 ? 34px : 90px;
                     label: "Zoom in";
                     icon: @image-url("icons/zoom-in.svg");
                     clicked => { root.zoom-percent = min(200, root.zoom-percent + 10); }
@@ -439,10 +556,10 @@ export component MyApp inherits Window {
                 is-dark: root.is-dark;
                 subtle: true;
                 button-mode: root.button-mode;
-                button-width: root.button-mode == 1 ? 34px : 88px;
+                button-width: root.button-mode == 1 ? 34px : 90px;
                 label: "Settings";
                 icon: @image-url("icons/settings.svg");
-                clicked => { root.settings-open = !root.settings-open; }
+                clicked => { root.active-popover = root.active-popover == 3 ? 0 : 3; }
             }
         }
 
@@ -486,12 +603,6 @@ export component MyApp inherits Window {
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
                             }
-                            Text {
-                                text: "Reading view";
-                                color: root.shell-muted;
-                                font-size: 11px;
-                                vertical-alignment: center;
-                            }
                         }
 
                         webview := Webview {
@@ -513,21 +624,65 @@ export component MyApp inherits Window {
             height: 24px;
             background: root.is-dark ? #1b2b3e : #f8fafd;
             border-width: 0px;
-            Rectangle { width: 100%; height: 1px; background: root.shell-line; }
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: 100%;
+                height: 1px;
+                background: root.shell-line;
+            }
+            Text {
+                x: 14px;
+                y: 1px;
+                width: parent.width - 28px;
+                height: 23px;
+                text: WebviewLogic.export-status;
+                color: root.shell-muted;
+                font-size: 10px;
+                vertical-alignment: center;
+                visible: self.text != "";
+            }
         }
     }
 
-    if root.settings-open: Rectangle {
+    if root.active-popover != 0: Rectangle {
         width: 100%;
         height: 100%;
         z: 10;
         background: #00000000;
         TouchArea {
-            clicked => { root.settings-open = false; }
+            clicked => { root.active-popover = 0; }
         }
     }
 
-    if root.settings-open: SettingsPopover {
+    if root.active-popover == 1: OpenPopover {
+        x: max(12px, open-button.absolute-position.x);
+        y: open-button.absolute-position.y + open-button.height + 6px;
+        z: 11;
+        is-dark: root.is-dark;
+        recent-files: WebviewLogic.recent_files;
+        choose-file => {
+            root.active-popover = 0;
+            WebviewLogic.open_file();
+        }
+        open-recent(url) => {
+            root.active-popover = 0;
+            WebviewLogic.open_recent_file(url);
+        }
+    }
+
+    if root.active-popover == 2: ExportPopover {
+        x: max(12px, export-button.absolute-position.x + export-button.width - self.width);
+        y: export-button.absolute-position.y + export-button.height + 6px;
+        z: 11;
+        is-dark: root.is-dark;
+        export-html => {
+            root.active-popover = 0;
+            WebviewLogic.export_html();
+        }
+    }
+
+    if root.active-popover == 3: SettingsPopover {
         x: max(12px, settings-button.absolute-position.x + settings-button.width - self.width);
         y: settings-button.absolute-position.y + settings-button.height + 6px;
         z: 11;

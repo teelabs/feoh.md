@@ -3,6 +3,7 @@ mod tests {
     use std::path::Path;
 
     use feoh_md::ButtonMode;
+    use url::Url;
 
     use super::{Settings, ThemeChoice, TocSide};
 
@@ -15,6 +16,7 @@ mod tests {
             toc_visible: false,
             toc_side: TocSide::Right,
             button_mode: ButtonMode::TextOnly,
+            recent_files: Vec::new(),
         };
 
         settings.save_to(&path).unwrap();
@@ -77,10 +79,63 @@ mod tests {
         );
         assert_eq!(ThemeChoice::ObsidianDark.index(), 8);
     }
+
+    #[test]
+    fn recent_files_persist_in_mru_order_with_a_five_item_limit() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("settings.conf");
+        let mut settings = Settings::default();
+        let files: Vec<_> = (0..7)
+            .map(|index| directory.path().join(format!("file-{index}.md")))
+            .collect();
+
+        for file in &files {
+            std::fs::write(file, "# Document").unwrap();
+            settings.record_recent_file(file);
+        }
+        settings.record_recent_file(&files[5]);
+        settings.save_to(&path).unwrap();
+
+        let loaded = Settings::load_from(&path);
+        assert_eq!(loaded.recent_files.len(), 5);
+        assert_eq!(
+            Url::parse(&loaded.recent_files[0])
+                .unwrap()
+                .to_file_path()
+                .unwrap(),
+            files[5]
+        );
+        assert_eq!(
+            loaded.recent_files[1],
+            Url::from_file_path(&files[6]).unwrap().to_string()
+        );
+        assert_eq!(loaded.recent_files, settings.recent_files);
+    }
+
+    #[test]
+    fn older_settings_without_recent_files_keep_existing_defaults() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("settings.conf");
+        std::fs::write(
+            &path,
+            "theme=github-dark\ntoc_visible=false\ntoc_side=right\nbutton_mode=text\n",
+        )
+        .unwrap();
+
+        let settings = Settings::load_from(&path);
+        assert_eq!(settings.theme, ThemeChoice::GitHubDark);
+        assert!(!settings.toc_visible);
+        assert_eq!(settings.toc_side, TocSide::Right);
+        assert_eq!(settings.button_mode, ButtonMode::TextOnly);
+        assert!(settings.recent_files.is_empty());
+    }
 }
 use std::path::{Path, PathBuf};
 
 use feoh_md::{ButtonMode, RenderTheme};
+use url::Url;
+
+const MAX_RECENT_FILES: usize = 5;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ThemeChoice {
@@ -200,12 +255,13 @@ impl TocSide {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub theme: ThemeChoice,
     pub toc_visible: bool,
     pub toc_side: TocSide,
     pub button_mode: ButtonMode,
+    pub recent_files: Vec<String>,
 }
 
 impl Default for Settings {
@@ -215,6 +271,7 @@ impl Default for Settings {
             toc_visible: true,
             toc_side: TocSide::Left,
             button_mode: ButtonMode::IconsAndText,
+            recent_files: Vec::new(),
         }
     }
 }
@@ -235,6 +292,7 @@ impl Settings {
             return Self::default();
         };
         let mut settings = Self::default();
+        let mut recent_files = Vec::new();
         for line in contents.lines() {
             let Some((key, value)) = line.split_once('=') else {
                 continue;
@@ -251,10 +309,29 @@ impl Settings {
                         _ => ButtonMode::IconsAndText,
                     }
                 }
+                "recent_file" => {
+                    if let Ok(url) = Url::parse(value)
+                        && url.scheme() == "file"
+                        && url.to_file_path().is_ok()
+                    {
+                        recent_files.push(url.to_string());
+                    }
+                }
                 _ => {}
             }
         }
+        settings.recent_files = normalize_recent_files(recent_files);
         settings
+    }
+
+    pub fn record_recent_file(&mut self, path: &Path) {
+        let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let Ok(url) = Url::from_file_path(path) else {
+            return;
+        };
+        let mut recent_files = vec![url.to_string()];
+        recent_files.extend(self.recent_files.iter().cloned());
+        self.recent_files = normalize_recent_files(recent_files);
     }
 
     fn save_to(&self, path: &Path) -> Result<(), String> {
@@ -263,7 +340,7 @@ impl Settings {
             .ok_or_else(|| "settings path has no parent directory".to_owned())?;
         std::fs::create_dir_all(parent)
             .map_err(|error| format!("could not create settings directory: {error}"))?;
-        let contents = format!(
+        let mut contents = format!(
             "theme={}\ntoc_visible={}\ntoc_side={}\nbutton_mode={}\n",
             self.theme.key(),
             self.toc_visible,
@@ -274,8 +351,26 @@ impl Settings {
                 ButtonMode::TextOnly => "text",
             }
         );
+        for recent_file in &self.recent_files {
+            contents.push_str("recent_file=");
+            contents.push_str(recent_file);
+            contents.push('\n');
+        }
         std::fs::write(path, contents).map_err(|error| format!("could not save settings: {error}"))
     }
+}
+
+fn normalize_recent_files(files: Vec<String>) -> Vec<String> {
+    let mut recent = Vec::with_capacity(MAX_RECENT_FILES);
+    for file in files {
+        if !recent.iter().any(|known| known == &file) {
+            recent.push(file);
+            if recent.len() == MAX_RECENT_FILES {
+                break;
+            }
+        }
+    }
+    recent
 }
 
 fn config_path() -> Option<PathBuf> {

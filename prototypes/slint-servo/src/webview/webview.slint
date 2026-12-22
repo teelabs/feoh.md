@@ -9,6 +9,11 @@ export struct Heading {
     id: string,
 }
 
+export struct RecentFile {
+    url: string,
+    label: string,
+}
+
 export global WebviewLogic {
 
     callback loadUrl(url: string);
@@ -22,6 +27,7 @@ export global WebviewLogic {
     callback forward();
     callback reload();
     callback open_file();
+    callback open_recent_file(url: string);
     callback export_html();
     in-out property <int> export-menu-request: 0;
     callback theme_choice(theme_index: int);
@@ -30,7 +36,10 @@ export global WebviewLogic {
     callback navigate_to_heading(id: string);
     in-out property <int> zoom_percent: 100;
     in-out property <[Heading]> headings: [];
+    in-out property <[RecentFile]> recent_files: [];
     in-out property <string> active-heading-id: "";
+    in-out property <string> export_status: "";
+    in-out property <bool> export_busy: false;
 
     in property <image> web_content;
     in-out property <string> current_url;
