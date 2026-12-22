@@ -31,6 +31,7 @@ All notable changes to feoh.md are documented here.
 
 ### Fixed
 
+- Standardize Slint/Servo shell icon sizing and visual centering, including the Open folder glyph.
 - Fix toolbar icon sizing and padding, zoom-reset hover feedback, Settings cog shape, and the code-copy hover state.
 - Mark the standalone Servo embedding example as ignored in module docs because it depends on the binary UI crate.
 - Match the Slint toolbar button colors and outline icons to the approved Focus Stage prototype, and render the code-copy icon consistently in Servo.

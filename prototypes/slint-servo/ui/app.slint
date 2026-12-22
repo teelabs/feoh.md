@@ -39,8 +39,8 @@ component ToolbarButton inherits Rectangle {
         if root.button-mode != 2: Image {
             source: root.icon;
             colorize: root.icon-foreground;
-            width: 17px;
-            height: 17px;
+            width: 18px;
+            height: 18px;
         }
         if root.button-mode != 1: Text {
             text: root.label;
@@ -453,10 +453,11 @@ export component MyApp inherits Window {
                 width: 150px;
                 height: 34px;
                 HorizontalBox {
+                    padding: 0px;
                     spacing: 9px;
                     Rectangle {
-                        width: 30px;
-                        height: 30px;
+                        width: 34px;
+                        height: 34px;
                         border-radius: 8px;
                         background: root.is-dark ? #203a56 : #e9f2fd;
                         Image {
@@ -472,7 +473,7 @@ export component MyApp inherits Window {
                         color: Palette.foreground;
                         font-size: 16px;
                         font-weight: 700;
-                        height: 30px;
+                        height: 34px;
                         vertical-alignment: center;
                     }
                 }
