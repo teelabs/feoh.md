@@ -1,6 +1,7 @@
 // Copyright © SixtyFPS GmbH <info@slint.dev>
 // SPDX-License-Identifier: MIT
 
+mod mermaid;
 mod settings;
 pub mod webview;
 
@@ -160,7 +161,8 @@ fn render_to_temp(
         .suffix(".html")
         .tempfile()
         .map_err(|error| format!("could not create temporary HTML: {error}"))?;
-    let html = add_servo_ordered_list_markers(rendered.html());
+    let html = mermaid::add_diagrams(rendered.html(), markdown, theme);
+    let html = add_servo_ordered_list_markers(&html);
     std::io::Write::write_all(&mut html_file, html.as_bytes())
         .map_err(|error| format!("could not write temporary HTML: {error}"))?;
     let url = url::Url::from_file_path(html_file.path())

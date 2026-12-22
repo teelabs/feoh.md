@@ -72,6 +72,14 @@ follows the OS from first launch. Code blocks remain visible across themes, and
 code and Mermaid copy controls use matching outline icons in the preview and
 exported HTML.
 
+The Servo preview renders supported Mermaid fences locally as images, keeping
+their source available through Copy. Diagrams that the native renderer cannot
+parse or that exceed its size limits fall back to displaying their source.
+Raw HTML Mermaid blocks are not covered by the native preview renderer.
+The preview accepts up to 64 KiB, 500 lines or statements, and 500 graph edges
+per diagram; images are limited to 4096 pixels in either dimension. Mermaid
+rendering in exported HTML continues to use the bundled Mermaid runtime.
+
 Links using `file:` remain in the preview; other navigations are handed to the
 system browser.
 

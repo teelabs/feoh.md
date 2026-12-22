@@ -33,6 +33,7 @@ All notable changes to feoh.md are documented here.
 
 ### Fixed
 
+- Render supported Mermaid diagrams in the Servo preview using local rasterization.
 - Preserve embedded Mermaid scripts when adding ordered-list markers in the Servo viewer.
 
 - Match the Slint theme menu to the shell popovers and refine toolbar icon balance.
