@@ -35,3 +35,30 @@ Package data checked 2026-12-20 (America/Sao_Paulo): [Debian GTK package version
 A Flatpak build is the best fit for broader Linux desktop availability. It can ship FeOH against a pinned GNOME runtime containing the GTK and WebKitGTK stack, so host distributions do not need to provide GTK 4.20 and WebKitGTK 6 themselves. Users still need a compatible Flatpak installation, a supported CPU architecture, and a working graphical session; this is broad distro portability, not compatibility with literally every Linux system. Flatpak also introduces sandbox filesystem and external-link permissions that must be configured and tested for opening local Markdown and exporting HTML. GNOME describes Flatpak as its preferred app distribution framework and notes that apps run against a selected runtime. [GNOME Flatpak guidance](https://developer.gnome.org/documentation/introduction/flatpak.html), [Flatpak runtimes](https://docs.flatpak.org/en/latest/available-runtimes.html).
 
 An AppImage can bundle more dependencies, but it does not make this WebKitGTK application universally portable: WebKitGTK helpers, graphics/system integration, and glibc compatibility remain host-sensitive. Its own ecosystem recommends building on the oldest supported system and retaining host requirements for core desktop libraries. [AppImage concepts](https://docs.appimage.org/introduction/concepts.html), [Tauri AppImage notes on WebKitGTK](https://v2.tauri.app/distribute/appimage/).
+
+
+## Linux compatibility matrix
+
+The published v0.2.0 artifacts target x86_64 and require GTK 4.20 or newer, WebKitGTK 6, and compatible glibc system libraries. The Debian package declares GTK and WebKitGTK minimums and derives its remaining runtime dependencies from the built executable. “Meets package criteria” means the listed repositories provide the required GTK and WebKitGTK generation. It does not imply every derivative or desktop configuration has been tested.
+
+| Distribution | GTK package version checked | GTK/WebKitGTK result | Notes |
+| --- | --- | --- | --- |
+| Debian 12 Bookworm | 4.8.3 | Incompatible | GTK is below 4.20. |
+| Debian 13 Trixie | 4.18.6 | Incompatible | GTK is below 4.20. |
+| Debian Forky | 4.24.0+ds-2 | Meets package criteria | This is the Debian package build environment. |
+| Ubuntu 22.04 LTS | Below 4.20 | Incompatible | GTK is below the minimum. |
+| Ubuntu 24.04 LTS | 4.14.x | Incompatible | GTK is below the minimum. |
+| Ubuntu 26.04 LTS | 4.22.2 | Meets package criteria | Package repository version checked. |
+| Fedora 43 | 4.20.x | Meets package criteria | The `webkitgtk6.0` package is available. Use the tarball because Fedora uses RPM. |
+| Fedora 44 | 4.22.5 | Meets package criteria | The `webkitgtk6.0` package is available. Use the tarball because Fedora uses RPM. |
+| Fedora 45 | 4.24.2 | Meets package criteria | The `webkitgtk6.0` package is available. Use the tarball because Fedora uses RPM. |
+| Arch Linux rolling | 4.24.2 | Meets package criteria | `webkitgtk-6.0` is available. Rolling package versions change. |
+| Alpine Linux | Varies | Incompatible artifacts | Published binaries target glibc, not musl. Source compatibility has not been verified. |
+
+For distributions not listed here, check the installed GTK, WebKitGTK, architecture, and shared-library ABI requirements against the package metadata. These compatibility notes describe package availability, not complete platform validation.
+
+Package versions were checked on 2026-12-22 using [Debian Forky GTK](https://packages.debian.org/forky/libgtk-4-1), [Ubuntu 26.04 GTK](https://packages.ubuntu.com/resolute/libgtk-4-1), [Fedora GTK packages](https://packages.fedoraproject.org/pkgs/gtk4/gtk4/), and [Arch GTK](https://archlinux.org/packages/extra/x86_64/gtk4/) and [WebKitGTK](https://archlinux.org/packages/extra/x86_64/webkitgtk-6.0/).
+
+## Distribution options
+
+A Flatpak package could provide a pinned GTK and WebKitGTK runtime across more Linux distributions. Local file access and opening external links would need explicit portal permissions and testing. An AppImage would still depend on host graphics integration, WebKitGTK helper behavior, and compatible system libraries. Neither format has been implemented or validated for FeOH.
