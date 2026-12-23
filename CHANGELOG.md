@@ -33,6 +33,7 @@ All notable changes to feoh.md are documented here.
 
 ### Fixed
 
+- Record command-line files in recents, open the picker in the current document's folder, and parent file dialogs to the Servo viewer.
 - Show document scrollbars, follow the active table-of-contents entry, and forward preview cursor changes in the Servo viewer.
 - Render supported Mermaid diagrams in the Servo preview using local rasterization.
 - Preserve embedded Mermaid scripts when adding ordered-list markers in the Servo viewer.
