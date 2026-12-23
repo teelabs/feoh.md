@@ -1,8 +1,13 @@
 # Slint + Servo FeOH prototype
 
-This isolated prototype checks whether FeOH can retain its Comrak-generated,
-sanitized GitHub-style HTML while replacing the GTK/WebKitGTK shell and renderer
-with Slint and Servo. It does not change the released application.
+This viewer uses FeOH's Comrak-generated, sanitized Markdown rendering with a
+Slint shell and Servo preview. The historic GTK/WebKitGTK viewer remains in the
+repository.
+
+Linux x86_64 Slint/Servo release archives are published on the project's GitHub
+Releases page. They are built on Ubuntu 26.04 and require compatible system
+libraries, fontconfig, FreeType, and a working Vulkan/WGPU graphics stack.
+Other distributions and architectures have not yet been verified.
 
 ## Build and run
 
@@ -99,9 +104,8 @@ system browser.
 
 The integration is based on Slint's upstream Servo example and currently uses
 the same pinned Slint revision and Servo 0.7 series as that integration. Servo's
-embedding API and this Slint rendering bridge are experimental. Treat this as a
-feasibility spike, not a supported application build. The pinned Slint revision
-requires Rust 1.95 or newer; the released application currently has a lower MSRV.
+embedding API and this Slint rendering bridge are experimental. The pinned Slint
+revision requires Rust 1.95 or newer when building from source.
 
 ## Platform measurement record
 

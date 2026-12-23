@@ -6,6 +6,7 @@ All notable changes to feoh.md are documented here.
 
 ### Added
 
+- Add a separate Linux x86_64 release workflow for the Slint/Servo viewer.
 - Add a persistent five-file recent list to the Slint/Servo Open menu, plus guarded file-picker and HTML-export interactions with visible export status.
 - Add a local Cargo helper that checks minimum memory and CPU availability and limits compilation to one CPU/job at reduced priority.
 - Polish the Slint/Servo TOC and settings popover, and replace toolbar and copy symbols with consistent outline icons.
