@@ -12,6 +12,8 @@ use winit::dpi::PhysicalSize;
 use euclid::{Scale, Size2D};
 
 use slint::ComponentHandle;
+#[cfg(not(target_os = "android"))]
+use slint::winit_030::WinitWindowAccessor;
 use url::Url;
 
 use servo::{DevicePixel, DevicePoint, DeviceVector2D, Scroll, Theme};
@@ -279,12 +281,18 @@ impl<'a> WebViewEvents<'a> {
             let settings = settings_for_open.clone();
             let picker_active_for_task = picker_active_for_open.clone();
             let spawn_result = slint::spawn_local(async move {
-                let Some(file) = rfd::AsyncFileDialog::new()
+                let Some(app) = app_weak_for_task.upgrade() else {
+                    picker_active_for_task.set(false);
+                    return;
+                };
+                let directory = document_directory(&document.borrow().path);
+                let mut dialog = rfd::AsyncFileDialog::new()
                     .set_title("Open Markdown file")
-                    .add_filter("Markdown", &["md", "markdown"])
-                    .pick_file()
-                    .await
-                else {
+                    .add_filter("Markdown", &["md", "markdown"]);
+                if let Some(directory) = directory {
+                    dialog = dialog.set_directory(directory);
+                }
+                let Some(file) = parent_dialog(dialog, &app).pick_file().await else {
                     picker_active_for_task.set(false);
                     return;
                 };
@@ -361,13 +369,11 @@ impl<'a> WebViewEvents<'a> {
                     .unwrap_or("markdown")
                     .to_owned()
                     + ".html";
-                let Some(file) = rfd::AsyncFileDialog::new()
+                let dialog = rfd::AsyncFileDialog::new()
                     .set_title("Export HTML")
                     .add_filter("HTML document", &["html"])
-                    .set_file_name(output_name)
-                    .save_file()
-                    .await
-                else {
+                    .set_file_name(output_name);
+                let Some(file) = parent_dialog(dialog, &app).save_file().await else {
                     export_busy_for_task.set(false);
                     global.set_export_busy(false);
                     global.set_export_status("".into());
@@ -425,6 +431,28 @@ impl<'a> WebViewEvents<'a> {
             }
         });
     }
+}
+
+fn parent_dialog(dialog: rfd::AsyncFileDialog, app: &MyApp) -> rfd::AsyncFileDialog {
+    #[cfg(not(target_os = "android"))]
+    {
+        app.window()
+            .with_winit_window(|window| dialog.clone().set_parent(window))
+            .unwrap_or(dialog)
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        dialog
+    }
+}
+
+fn document_directory(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .canonicalize()
+        .ok()
 }
 
 fn save_settings(settings: &Rc<RefCell<Settings>>) {
@@ -532,7 +560,7 @@ fn app_shortcut(text: &str, control: bool) -> Option<AppShortcut> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AppShortcut, app_shortcut};
+    use super::{AppShortcut, app_shortcut, document_directory};
 
     #[test]
     fn app_shortcuts_require_control_and_match_case_insensitively() {
@@ -541,5 +569,21 @@ mod tests {
         assert_eq!(app_shortcut("x", true), Some(AppShortcut::ShowExportMenu));
         assert_eq!(app_shortcut("x", false), None);
         assert_eq!(app_shortcut("q", true), None);
+    }
+
+    #[test]
+    fn picker_directory_uses_parent_even_if_document_was_removed() {
+        let directory = tempfile::tempdir().unwrap();
+        let document = directory.path().join("removed.md");
+        assert_eq!(
+            document_directory(&document),
+            Some(directory.path().canonicalize().unwrap())
+        );
+        assert_eq!(
+            document_directory(std::path::Path::new("relative.md")),
+            std::env::current_dir()
+                .ok()
+                .and_then(|p| p.canonicalize().ok())
+        );
     }
 }

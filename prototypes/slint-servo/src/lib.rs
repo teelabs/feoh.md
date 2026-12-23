@@ -82,13 +82,17 @@ pub fn main() {
         eprintln!("Could not read {}: {error}", markdown_path.display());
         std::process::exit(1);
     });
-    let settings = Settings::load();
+    let mut settings = Settings::load();
     let theme = settings.theme.render_theme();
     let document = load_document_with_theme(markdown_path, markdown, theme, settings.button_mode)
         .unwrap_or_else(|error| {
             eprintln!("Could not render {}: {error}", markdown_path.display());
             std::process::exit(1);
         });
+    settings.record_recent_file(markdown_path);
+    if let Err(error) = settings.save() {
+        eprintln!("Could not save viewer settings: {error}");
+    }
     run(document, settings);
 }
 

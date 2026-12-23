@@ -61,6 +61,10 @@ python3 prototypes/slint-servo/tests/reader_interactions_smoke.py
 It uses a temporary document and settings and expects a window at least
 1300×680 pixels wide and high.
 
+To verify that command-line files are saved and ordered in the recent list,
+run `python3 prototypes/slint-servo/tests/file_workflow_smoke.py` against the
+iteration executable. The check uses isolated temporary settings.
+
 The prototype writes the selected rendered page to a temporary HTML file and
 keeps it alive while Servo is running. The renderer's `<base>` URL continues to
 point at the Markdown file's directory, so relative local image links resolve.
