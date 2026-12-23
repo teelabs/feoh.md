@@ -1,0 +1,21 @@
+Third-party dependency licenses for the FeOH Slint/Servo viewer
+
+The Slint runtime is distributed under the Slint Royalty-free Desktop, Mobile,
+and Web Applications License 2.0. Its text is in SLINT-ROYALTY-FREE-LICENSE.md.
+
+Dependency inventory (expressions may list alternative licenses):
+{{#each crates}}
+- {{package.name}} {{package.version}}: {{license}}{{#if package.repository}}; {{package.repository}}{{/if}}
+{{/each}}
+
+{{#each licenses}}
+===============================================================================
+{{name}} ({{id}})
+Used by:
+{{#each used_by}}
+- {{crate.name}} {{crate.version}}{{#if crate.repository}}: {{crate.repository}}{{/if}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

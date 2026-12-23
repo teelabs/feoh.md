@@ -1,5 +1,18 @@
 # Linux release process
 
+## Slint/Servo viewer
+
+Push a `servo-vX.Y.Z` tag matching the version in
+`prototypes/slint-servo/Cargo.toml` to run the Slint/Servo release workflow.
+The workflow checks and builds the viewer, exercises its X11 interactions,
+and publishes an Ubuntu 26.04-built Linux x86_64 archive and checksum. It
+does not trigger the historic GTK workflow below. Other distribution and
+architecture compatibility has not been verified. The archive requires a
+compatible graphical session, Vulkan/WGPU graphics stack, and system font and
+runtime libraries. An XDG desktop portal supports parented file dialogs.
+
+## Historic GTK viewer
+
 Push a `vX.Y.Z` tag matching the package version in `Cargo.toml` to run `.github/workflows/release.yml`. A mismatch fails before publication. The workflow runs formatting, Clippy, tests, and an optimized build, then publishes the x86_64 tarball, Debian package, checksums, and generated release notes.
 
 The tarball depends on host GTK 4.20+ and WebKitGTK 6. The Debian package declares these runtime dependencies and derives other shared-library requirements from the executable. Debian package compatibility is defined by those package versions and ABI requirements, not by Debian derivation. Debian Trixie GTK is below the minimum; Debian Forky is the package build target.

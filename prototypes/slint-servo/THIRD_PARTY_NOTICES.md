@@ -10,6 +10,12 @@ on Slint's `examples/servo`:
 Copyright © SixtyFPS GmbH. Licensed under the MIT License. Source files adapted
 from that example retain their original copyright and SPDX headers.
 
+The Slint runtime is distributed under the Slint Royalty-free Desktop, Mobile,
+and Web Applications License 2.0; the complete license is included as
+`SLINT-ROYALTY-FREE-LICENSE.md` in release archives. The project download page
+displays the required Slint attribution badge. Slint source is available at
+<https://github.com/slint-ui/slint/tree/5fa335de646b0b0ef22f7dc500810da78354e6df>.
+
 ## Servo
 
 Servo browser engine, version 0.7.0, is licensed under MPL-2.0:
