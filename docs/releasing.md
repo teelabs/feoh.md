@@ -1,11 +1,11 @@
 # Linux release process
 
-## Slint/Servo viewer
+## Current viewer
 
 Push a `servo-vX.Y.Z` tag matching the version in
-`prototypes/slint-servo/Cargo.toml` to run the Slint/Servo release workflow.
+`app/Cargo.toml` to run the release workflow.
 The workflow checks and builds the viewer, exercises its X11 interactions,
-and publishes an Ubuntu 26.04-built Linux x86_64 archive and checksum. It
+and publishes Ubuntu 26.04-built Linux x86_64 Debian and archive packages with checksums. It
 does not trigger the historic GTK workflow below. Other distribution and
 architecture compatibility has not been verified. The archive requires a
 compatible graphical session, Vulkan/WGPU graphics stack, and system font and
@@ -19,7 +19,7 @@ The tarball depends on host GTK 4.20+ and WebKitGTK 6. The Debian package declar
 
 Before tagging, verify the intended version in `Cargo.toml`, run the CI checks from README, and ensure release notes are ready. Do not create a tag until the release is authorized.
 
-## Linux compatibility matrix
+## Historic GTK compatibility matrix
 
 The release is x86_64 only. The tarball and `.deb` need GTK 4.20 or newer, WebKitGTK 6, and compatible shared-library ABIs. The `.deb` additionally requires `libc6 >= 2.34`, `libgcc-s1 >= 4.2`, and `libglib2.0-0t64 >= 2.54.0`; see the package's `Depends` field for its exact requirements. “Meets package criteria” below means the distro's current standard repositories provide the needed GTK/WebKitGTK generation and the x86_64 runtime requirements appear viable. It does not imply that every desktop, derivative, or point release has been tested.
 
@@ -50,7 +50,7 @@ A Flatpak build is the best fit for broader Linux desktop availability. It can s
 An AppImage can bundle more dependencies, but it does not make this WebKitGTK application universally portable: WebKitGTK helpers, graphics/system integration, and glibc compatibility remain host-sensitive. Its own ecosystem recommends building on the oldest supported system and retaining host requirements for core desktop libraries. [AppImage concepts](https://docs.appimage.org/introduction/concepts.html), [Tauri AppImage notes on WebKitGTK](https://v2.tauri.app/distribute/appimage/).
 
 
-## Linux compatibility matrix
+## Historic GTK compatibility matrix
 
 The published v0.2.0 artifacts target x86_64 and require GTK 4.20 or newer, WebKitGTK 6, and compatible glibc system libraries. The Debian package declares GTK and WebKitGTK minimums and derives its remaining runtime dependencies from the built executable. “Meets package criteria” means the listed repositories provide the required GTK and WebKitGTK generation. It does not imply every derivative or desktop configuration has been tested.
 
@@ -72,6 +72,6 @@ For distributions not listed here, check the installed GTK, WebKitGTK, architect
 
 Package versions were checked on 2026-12-22 using [Debian Forky GTK](https://packages.debian.org/forky/libgtk-4-1), [Ubuntu 26.04 GTK](https://packages.ubuntu.com/resolute/libgtk-4-1), [Fedora GTK packages](https://packages.fedoraproject.org/pkgs/gtk4/gtk4/), and [Arch GTK](https://archlinux.org/packages/extra/x86_64/gtk4/) and [WebKitGTK](https://archlinux.org/packages/extra/x86_64/webkitgtk-6.0/).
 
-## Distribution options
+## Historic GTK distribution notes
 
 A Flatpak package could provide a pinned GTK and WebKitGTK runtime across more Linux distributions. Local file access and opening external links would need explicit portal permissions and testing. An AppImage would still depend on host graphics integration, WebKitGTK helper behavior, and compatible system libraries. Neither format has been implemented or validated for FeOH.

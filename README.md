@@ -2,9 +2,7 @@
 
 > Fe(OH)₃ in the name, Rust in the compiler, Markdown in the beaker.
 
-**feoh.md** is a Linux Markdown viewer written in Rust. The current viewer uses
-a Slint desktop shell and a Servo preview. The historic GTK/WebKitGTK viewer
-remains in the repository.
+**feoh.md** is a Linux Markdown viewer written in Rust.
 
 [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/5fa335de646b0b0ef22f7dc500810da78354e6df/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev/)
 
@@ -18,25 +16,27 @@ remains in the repository.
 - Heading navigation, zoom controls, persistent settings, and a five-file recent list.
 - HTML export with local images copied into a sibling assets directory.
 
-## Run the Slint/Servo viewer
+## Install and run
 
-The Linux x86_64 release archive is available on the [GitHub Releases](https://github.com/teelabs/feoh.md/releases) page. Verify the download with `sha256sum -c SHA256SUMS`, extract the archive, and open a Markdown file:
+Download the Linux x86_64 Debian package or archive from [GitHub Releases](https://github.com/teelabs/feoh.md/releases). Verify the downloads with `sha256sum -c SHA256SUMS`. To install the Debian package and open a document:
 
 ```sh
-./feoh-slint-servo path/to/document.md
+sudo apt install ./feoh_0.6.4_amd64.deb
+feoh path/to/document.md
 ```
 
-The archive is built on Ubuntu 26.04. It requires a compatible graphical
-session, Vulkan/WGPU graphics stack, fontconfig, FreeType, libxkbcommon-x11,
-libstdc++, zlib, and
-other host runtime libraries. Other distributions and architectures have not
+The packages are built on Ubuntu 26.04. Extract the archive and run `./feoh-slint-servo path/to/document.md` if you prefer not to install the Debian package. The Debian package upgrades the earlier `feoh` package. With the Debian package, running `feoh` without a file opens the included feature showcase.
+
+The application requires a compatible graphical session, Vulkan/WGPU graphics
+stack, fontconfig, FreeType, libxkbcommon-x11, libstdc++, zlib, and other host
+runtime libraries. Other distributions and architectures have not
 been verified. An XDG desktop portal supports parented file dialogs.
 
 Use **Open** or Ctrl+O to choose another file, and **Export** or Ctrl+X to open
-the HTML export menu. See the [viewer guide](prototypes/slint-servo/README.md)
+the HTML export menu. See the [viewer guide](app/README.md)
 for build instructions, resource-limited local commands, and feature limits.
 
-## Historic GTK viewer
+## Earlier version
 
 The original GTK/WebKitGTK executable and its earlier packages remain
 available in the repository and release history. Its source build requires GTK

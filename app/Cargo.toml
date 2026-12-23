@@ -3,11 +3,7 @@
 
 # cSpell: ignore capi mozjs rustls thiserror
 
-# This example has its own workspace: servo's font stack links against a
-# different major version of the native freetype library than `font-kit` (which
-# the `plotter` example pulls in via `plotters`), and cargo allows only one
-# package per resolve graph to set the same `links` value. It is built
-# separately in CI (.github/workflows/servo_example.yaml).
+# Keep the application workspace separate from the historic GTK viewer.
 [workspace]
 resolver = "3"
 
@@ -20,7 +16,7 @@ rust-version = "1.95"
 publish = false
 license = "MIT"
 build = "build.rs"
-description = "FeOH.md Slint and Servo feasibility prototype"
+description = "FeOH.md Markdown viewer"
 
 [lib]
 name = "feoh_slint_servo"
@@ -32,7 +28,7 @@ name = "feoh-slint-servo"
 path = "src/main.rs"
 
 [dependencies]
-feoh-md = { path = "../..", default-features = false }
+feoh-md = { path = "..", default-features = false }
 open = "5.3"
 rfd = "0.18.0"
 tempfile = "3.24"

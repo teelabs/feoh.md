@@ -1,4 +1,4 @@
-name: Slint/Servo Linux release
+name: FeOH.md Linux release
 on:
   pull_request:
     paths:
@@ -6,7 +6,8 @@ on:
       - 'LICENSE'
       - 'README.md'
       - 'docs/releasing.md'
-      - 'prototypes/slint-servo/**'
+      - 'app/**'
+      - 'packaging/**'
       - 'src/**'
       - 'assets/**'
       - 'Cargo.toml'
@@ -33,7 +34,7 @@ jobs:
       - name: Check X11 keyboard runtime
         run: python3 -c "import ctypes; ctypes.CDLL('libxkbcommon-x11.so.0')"
       - name: Check formatting
-        run: cargo fmt --manifest-path prototypes/slint-servo/Cargo.toml --all -- --check
+        run: cargo fmt --manifest-path app/Cargo.toml --all -- --check
       - name: Generate dependency license report
         shell: bash
         run: |
@@ -43,10 +44,10 @@ jobs:
           echo "3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4  $archive" | sha256sum -c -
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/cargo-about-0.9.3-x86_64-unknown-linux-musl/cargo-about" generate --locked --fail \
-            --manifest-path prototypes/slint-servo/Cargo.toml \
-            --config prototypes/slint-servo/about.toml \
+            --manifest-path app/Cargo.toml \
+            --config app/about.toml \
             --output-file "$RUNNER_TEMP/THIRD-PARTY-LICENSES.txt" \
-            prototypes/slint-servo/licenses.hbs 2> "$RUNNER_TEMP/cargo-about.log"
+            app/licenses.hbs 2> "$RUNNER_TEMP/cargo-about.log"
           cat "$RUNNER_TEMP/cargo-about.log"
           if grep -F 'has no license file' "$RUNNER_TEMP/cargo-about.log" | grep -vF 'LicenseRef-Slint-Royalty-free-2.0'; then
             echo 'A dependency license file could not be identified' >&2
@@ -54,13 +55,13 @@ jobs:
           fi
           test -s "$RUNNER_TEMP/THIRD-PARTY-LICENSES.txt"
       - name: Check the Servo crate with Clippy
-        run: cargo clippy --locked --release --manifest-path prototypes/slint-servo/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --locked --release --manifest-path app/Cargo.toml --all-targets -- -D warnings
       - name: Run Servo unit tests
         env:
-          RUSTC_WORKSPACE_WRAPPER: ${{ github.workspace }}/prototypes/slint-servo/scripts/rustc-iteration.sh
-        run: cargo test --locked --release --manifest-path prototypes/slint-servo/Cargo.toml --lib
+          RUSTC_WORKSPACE_WRAPPER: ${{ github.workspace }}/app/scripts/rustc-iteration.sh
+        run: cargo test --locked --release --manifest-path app/Cargo.toml --lib
       - name: Build the optimized viewer
-        run: cargo build --locked --release --manifest-path prototypes/slint-servo/Cargo.toml --bin feoh-slint-servo
+        run: cargo build --locked --release --manifest-path app/Cargo.toml --bin feoh-slint-servo
       - name: Exercise the viewer on X11
         env:
           SLINT_WGPU_CPU: '1'
@@ -72,19 +73,19 @@ jobs:
             wm=$!
             trap "kill $wm 2>/dev/null || true" EXIT
             sleep 2
-            /usr/bin/python3 prototypes/slint-servo/tests/file_workflow_smoke.py
-            /usr/bin/python3 prototypes/slint-servo/tests/reader_interactions_smoke.py
+            /usr/bin/python3 app/tests/file_workflow_smoke.py
+            /usr/bin/python3 app/tests/reader_interactions_smoke.py
           '
       - name: Verify executable and package
         shell: bash
         run: |
           set -euo pipefail
-          version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' prototypes/slint-servo/Cargo.toml | head -1)"
+          version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' app/Cargo.toml | head -1)"
           if [[ "${GITHUB_REF_TYPE}" == tag && "${GITHUB_REF_NAME}" != "servo-v${version}" ]]; then
             echo 'Tag does not match the Slint/Servo package version' >&2
             exit 1
           fi
-          binary=prototypes/slint-servo/target/release/feoh-slint-servo
+          binary=app/target/release/feoh-slint-servo
           file "$binary"
           ldd "$binary" | tee /tmp/feoh-release-ldd
           ! grep -q 'not found' /tmp/feoh-release-ldd
@@ -92,14 +93,14 @@ jobs:
           mkdir -p "dist/${dir}/examples"
           install -m 0755 "$binary" "dist/${dir}/feoh-slint-servo"
           cp LICENSE "dist/${dir}/LICENSE"
-          cp prototypes/slint-servo/THIRD_PARTY_NOTICES.md prototypes/slint-servo/mermaid-svg-LICENSE.txt "dist/${dir}/"
+          cp app/THIRD_PARTY_NOTICES.md app/mermaid-svg-LICENSE.txt "dist/${dir}/"
           cp "$RUNNER_TEMP/THIRD-PARTY-LICENSES.txt" "dist/${dir}/"
           cp assets/vendor/mermaid-tiny-LICENSE.txt "dist/${dir}/MERMAID-TINY-LICENSE.txt"
           cp assets/vendor/README.md "dist/${dir}/MERMAID-TINY-NOTICE.md"
           cp assets/vendor/slint-royalty-free-2.0.md "dist/${dir}/SLINT-ROYALTY-FREE-LICENSE.md"
-          cp prototypes/slint-servo/examples/markdown-feature-showcase.md prototypes/slint-servo/examples/preview-sample.svg "dist/${dir}/examples/"
+          cp app/examples/markdown-feature-showcase.md app/examples/preview-sample.svg "dist/${dir}/examples/"
           cat > "dist/${dir}/INSTALL.txt" <<'INSTALL'
-          FeOH.md Slint/Servo Linux x86_64 build
+          FeOH.md Linux x86_64 build
 
           Run: ./feoh-slint-servo /path/to/document.md
           Example: ./feoh-slint-servo examples/markdown-feature-showcase.md
@@ -110,14 +111,24 @@ jobs:
           file dialogs. See THIRD_PARTY_NOTICES.md for licenses.
           INSTALL
           tar -C dist -czf "dist/${dir}.tar.gz" "$dir"
-          (cd dist && sha256sum "${dir}.tar.gz" > SHA256SUMS && sha256sum -c SHA256SUMS)
+          packaging/build-deb.sh "dist/${dir}" "$version" dist
+          (cd dist && sha256sum "${dir}.tar.gz" "feoh_${version}_amd64.deb" > SHA256SUMS && sha256sum -c SHA256SUMS)
           tar -tzf "dist/${dir}.tar.gz"
+          dpkg-deb --info "dist/feoh_${version}_amd64.deb"
+          dpkg-deb --contents "dist/feoh_${version}_amd64.deb"
+          mkdir -p "$RUNNER_TEMP/deb-check"
+          dpkg-deb -x "dist/feoh_${version}_amd64.deb" "$RUNNER_TEMP/deb-check"
+          cmp "$binary" "$RUNNER_TEMP/deb-check/usr/lib/feoh/feoh"
+          grep -Fx 'Exec=feoh %f' "$RUNNER_TEMP/deb-check/usr/share/applications/feoh.md.desktop"
+      - name: Install and launch the Debian package in a clean system
+        run: packaging/check-deb.sh "$(find dist -maxdepth 1 -name 'feoh_*.deb' -print -quit)"
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: feoh-slint-servo-linux-x86_64
           path: |
             dist/*.tar.gz
+            dist/*.deb
             dist/SHA256SUMS
           if-no-files-found: error
   publish:
@@ -136,14 +147,15 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          name: FeOH.md Slint/Servo ${{ github.ref_name }}
+          name: FeOH.md ${{ github.ref_name }}
           prerelease: false
           make_latest: true
           body: |
             [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/5fa335de646b0b0ef22f7dc500810da78354e6df/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev/)
 
-            Linux x86_64 archive built on Ubuntu 26.04. See the included installation and license information for runtime requirements and limitations.
+            Linux x86_64 packages built on Ubuntu 26.04. See the included installation and license information for runtime requirements and limitations.
           generate_release_notes: true
           files: |
             dist/*.tar.gz
+            dist/*.deb
             dist/SHA256SUMS

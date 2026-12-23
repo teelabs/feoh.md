@@ -34,6 +34,8 @@ All notable changes to feoh.md are documented here.
 
 ### Fixed
 
+- Restore the Debian package alongside the archive and document the current application.
+
 - Record command-line files in recents, open the picker in the current document's folder, and parent file dialogs to the Servo viewer.
 - Show document scrollbars, follow the active table-of-contents entry, and forward preview cursor changes in the Servo viewer.
 - Render supported Mermaid diagrams in the Servo preview using local rasterization.

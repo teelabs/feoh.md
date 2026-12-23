@@ -1,0 +1,37 @@
+name: Debian packaging check
+on:
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - '.github/workflows/deb-check.yml'
+      - '.github/workflows/servo-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the verified 0.6.4 archive
+        run: |
+          curl -fsSL --retry 3 -o /tmp/feoh.tar.gz https://github.com/teelabs/feoh.md/releases/download/servo-v0.6.4/feoh-slint-servo-0.6.4-linux-x86_64.tar.gz
+          echo 'a96225dc320a15aad0c29dfe61495889f71a3e7db0648a57b3010368a0d4a76e  /tmp/feoh.tar.gz' | sha256sum -c -
+          mkdir -p /tmp/feoh-source
+          tar -xzf /tmp/feoh.tar.gz -C /tmp/feoh-source
+      - name: Build and inspect the package
+        run: |
+          packaging/build-deb.sh /tmp/feoh-source/feoh-slint-servo-0.6.4-linux-x86_64 0.6.4 dist
+          dpkg-deb --info dist/feoh_0.6.4_amd64.deb
+          dpkg-deb --contents dist/feoh_0.6.4_amd64.deb
+          mkdir -p /tmp/feoh-check
+          dpkg-deb -x dist/feoh_0.6.4_amd64.deb /tmp/feoh-check
+          cmp /tmp/feoh-source/feoh-slint-servo-0.6.4-linux-x86_64/feoh-slint-servo /tmp/feoh-check/usr/lib/feoh/feoh
+          grep -Fx 'Exec=feoh %f' /tmp/feoh-check/usr/share/applications/feoh.md.desktop
+      - name: Install and launch on a clean system
+        run: packaging/check-deb.sh dist/feoh_0.6.4_amd64.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feoh-deb-0.6.4
+          path: dist/feoh_0.6.4_amd64.deb
+          if-no-files-found: error
