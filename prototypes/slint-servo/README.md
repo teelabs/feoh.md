@@ -51,6 +51,16 @@ exercises the menu, restores the pointer, and closes its window. It requires a
 window at least 1100 pixels wide. Visual review is still needed for the icon
 shapes and the overall design.
 
+On an X11 desktop with the same Python dependencies, the reader interaction
+smoke check exercises pointer cursors, both scrollbars, and TOC following:
+
+```sh
+python3 prototypes/slint-servo/tests/reader_interactions_smoke.py
+```
+
+It uses a temporary document and settings and expects a window at least
+1300×680 pixels wide and high.
+
 The prototype writes the selected rendered page to a temporary HTML file and
 keeps it alive while Servo is running. The renderer's `<base>` URL continues to
 point at the Markdown file's directory, so relative local image links resolve.

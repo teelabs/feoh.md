@@ -48,6 +48,16 @@ document.querySelectorAll("ol").forEach(function (list) {
         ordinal += 1;
     }
 });
+document.addEventListener("mousemove", function (event) {
+    const target = event.target.closest("pre, table");
+    if (target && target.scrollWidth > target.clientWidth) window.__feohHorizontalScroller = target;
+});
+document.addEventListener("mousedown", function (event) {
+    if (!event.target.closest("pre, table, a, button")) {
+        window.__feohHorizontalScroller = document.scrollingElement || document.documentElement;
+    }
+});
+document.addEventListener("toggle", function () { window.__feohHeadings = null; }, true);
 </script>"#;
 
 fn add_servo_ordered_list_markers(html: &str) -> String {
@@ -234,6 +244,7 @@ fn run(document: CurrentDocument, settings: Settings) {
 }
 
 pub(crate) fn set_toc_headings(app: &MyApp, headings: &[feoh_md::RenderHeading]) {
+    app.global::<WebviewLogic>().set_active_heading_index(0);
     let model = headings
         .iter()
         .map(|heading| Heading {

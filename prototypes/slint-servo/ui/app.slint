@@ -188,6 +188,7 @@ component ExportPopover inherits Rectangle {
 component TocPanel inherits Rectangle {
     in property <[Heading]> headings;
     in property <string> active-heading-id;
+    in property <int> active-heading-index;
     in property <bool> is-dark;
     callback navigate(id: string);
 
@@ -202,6 +203,17 @@ component TocPanel inherits Rectangle {
     background: root.panel-color;
     border-width: 1px;
     border-color: root.line-color;
+
+    changed active-heading-index => {
+        let top = root.active-heading-index * 34px;
+        if toc-scroll.visible-height > 0px {
+            if top < -toc-scroll.content-y {
+                toc-scroll.content-y = -top;
+            } else if top + 32px > -toc-scroll.content-y + toc-scroll.visible-height {
+                toc-scroll.content-y = -(top + 32px - toc-scroll.visible-height);
+            }
+        }
+    }
 
     VerticalBox {
         padding: 10px;
@@ -230,7 +242,7 @@ component TocPanel inherits Rectangle {
             }
         }
 
-        ScrollView {
+        toc-scroll := ScrollView {
             VerticalBox {
                 spacing: 2px;
                 for heading in root.headings: Rectangle {
@@ -616,6 +628,7 @@ export component MyApp inherits Window {
                     is-dark: root.is-dark;
                     headings: WebviewLogic.headings;
                     active-heading-id: WebviewLogic.active-heading-id;
+                    active-heading-index: WebviewLogic.active-heading-index;
                     navigate(id) => WebviewLogic.navigate_to_heading(id);
                 }
                 Rectangle {
@@ -653,6 +666,7 @@ export component MyApp inherits Window {
                     is-dark: root.is-dark;
                     headings: WebviewLogic.headings;
                     active-heading-id: WebviewLogic.active-heading-id;
+                    active-heading-index: WebviewLogic.active-heading-index;
                     navigate(id) => WebviewLogic.navigate_to_heading(id);
                 }
             }
