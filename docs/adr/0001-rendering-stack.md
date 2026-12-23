@@ -1,6 +1,6 @@
 # ADR 0001: GTK and WebKit rendering stack
 
-- Status: Accepted
+- Status: Historical; applies to the earlier GTK viewer
 - Date: 2026-12-18
 
 ## Context

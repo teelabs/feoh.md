@@ -1,11 +1,11 @@
-# Slint + Servo feasibility prototype
+# Historical rendering-stack feasibility study
 
-## Goal
+This document records the initial feasibility study. The current application lives in `app/`; the earlier GTK viewer is historical.
+
+## Original goal
 
 Evaluate a custom Slint desktop shell with Servo rendering FeOH's existing
-Comrak-generated, sanitized GitHub-style HTML. The prototype is isolated under
-`prototypes/slint-servo/`; the GTK4/WebKitGTK release remains the production
-application until the evaluation supports a deliberate migration decision.
+Comrak-generated, sanitized GitHub-style HTML.
 
 ## Current scope
 

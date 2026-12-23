@@ -1,5 +1,5 @@
 /target/
-/prototypes/slint-servo/target/
+/app/target/
 *.swp
 *.tmp
 .serena/

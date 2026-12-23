@@ -1,10 +1,10 @@
-# Slint + Servo FeOH prototype
+# FeOH.md development guide
 
 This viewer uses FeOH's Comrak-generated, sanitized Markdown rendering with a
 Slint shell and Servo preview. The historic GTK/WebKitGTK viewer remains in the
 repository.
 
-Linux x86_64 Slint/Servo release archives are published on the project's GitHub
+Linux x86_64 FeOH.md release packages are published on the project's GitHub
 Releases page. They are built on Ubuntu 26.04 and require compatible system
 libraries, fontconfig, FreeType, and a working Vulkan/WGPU graphics stack.
 Other distributions and architectures have not yet been verified.
@@ -14,14 +14,14 @@ Other distributions and architectures have not yet been verified.
 From the repository root:
 
 ```sh
-prototypes/slint-servo/scripts/cargo-limited.sh run --release --manifest-path prototypes/slint-servo/Cargo.toml -- prototypes/slint-servo/examples/preview-sample.md
+app/scripts/cargo-limited.sh run --release --manifest-path app/Cargo.toml -- app/examples/preview-sample.md
 ```
 
 For faster local UI iterations, use:
 
 ```sh
-prototypes/slint-servo/scripts/build-iteration.sh
-prototypes/slint-servo/target/release/feoh-slint-servo prototypes/slint-servo/examples/preview-sample.md
+app/scripts/build-iteration.sh
+app/target/release/feoh-slint-servo app/examples/preview-sample.md
 ```
 
 The iteration helper reuses release dependencies when Cargo's cache permits,
@@ -38,9 +38,9 @@ and exits without starting Cargo when the minimum is not met. Formatting checks
 do not compile and can run directly through Cargo.
 
 ```sh
-prototypes/slint-servo/scripts/cargo-limited.sh test --manifest-path prototypes/slint-servo/Cargo.toml
-prototypes/slint-servo/scripts/cargo-limited.sh clippy --manifest-path prototypes/slint-servo/Cargo.toml --all-targets -- -D warnings
-prototypes/slint-servo/scripts/cargo-limited.sh build --release --manifest-path prototypes/slint-servo/Cargo.toml --bin feoh-slint-servo
+app/scripts/cargo-limited.sh test --manifest-path app/Cargo.toml
+app/scripts/cargo-limited.sh clippy --manifest-path app/Cargo.toml --all-targets -- -D warnings
+app/scripts/cargo-limited.sh build --release --manifest-path app/Cargo.toml --bin feoh-slint-servo
 ```
 
 To check toolbar icon centers, zoom padding, and theme-menu interaction on an
@@ -48,7 +48,7 @@ X11 desktop, install Python Xlib and Pillow, build the iteration executable,
 and run:
 
 ```sh
-python3 prototypes/slint-servo/tests/toolbar_smoke.py --capture-dir /tmp/feoh-toolbar-smoke
+python3 app/tests/toolbar_smoke.py --capture-dir /tmp/feoh-toolbar-smoke
 ```
 
 The check opens the sample with temporary settings, moves the pointer while it
@@ -60,17 +60,17 @@ On an X11 desktop with the same Python dependencies, the reader interaction
 smoke check exercises pointer cursors, both scrollbars, and TOC following:
 
 ```sh
-python3 prototypes/slint-servo/tests/reader_interactions_smoke.py
+python3 app/tests/reader_interactions_smoke.py
 ```
 
 It uses a temporary document and settings and expects a window at least
 1300×680 pixels wide and high.
 
 To verify that command-line files are saved and ordered in the recent list,
-run `python3 prototypes/slint-servo/tests/file_workflow_smoke.py` against the
+run `python3 app/tests/file_workflow_smoke.py` against the
 iteration executable. The check uses isolated temporary settings.
 
-The prototype writes the selected rendered page to a temporary HTML file and
+The viewer writes the selected rendered page to a temporary HTML file and
 keeps it alive while Servo is running. The renderer's `<base>` URL continues to
 point at the Markdown file's directory, so relative local image links resolve.
 Use the Open menu or Ctrl+O to load another Markdown file; the menu retains the
@@ -109,7 +109,7 @@ revision requires Rust 1.95 or newer when building from source.
 
 ## Platform measurement record
 
-See [the feasibility notes](../../docs/slint-servo-prototype.md) for the
+See [the feasibility notes](../docs/slint-servo-prototype.md) for the
 platform build matrix, runtime dependency inspection, binary size, memory use,
 and known gaps. Measurements must be filled from actual builds; a target listed
 in the upstream example is not evidence that FeOH has been built or validated

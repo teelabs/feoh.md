@@ -1,5 +1,8 @@
 # Linux performance baseline
 
+This baseline describes the earlier GTK/WebKitGTK viewer. It does not measure
+the current application.
+
 This is the first prototype baseline and the initial performance gate. Measurements use a release build on Linux with GTK 4.24.1 and WebKitGTK 2.52.6. Each run started a fresh application process with a warm filesystem cache. Window appearance was sampled every 50 ms. Render time ends at WebKit's `Finished` load event. Memory is the app and descendant WebKit processes' proportional set size (PSS), sampled every 250 ms through page load and five seconds afterward. Values below show the observed timing range across two runs and the measured idle/peak PSS from the later run.
 
 ## Prototype measurements
