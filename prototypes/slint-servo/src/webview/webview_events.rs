@@ -169,7 +169,6 @@ impl<'a> WebViewEvents<'a> {
     }
 
     fn on_scroll(&self) {
-        let app_weak = self.app.as_weak();
         let adapter_weak = Rc::downgrade(&self.adapter);
         self.app.global::<WebviewLogic>().on_scroll(
             move |initial_x, initial_y, delta_x, delta_y| {
@@ -182,20 +181,19 @@ impl<'a> WebViewEvents<'a> {
                 let servo_delta = -moved_by;
 
                 webview.notify_scroll_event(Scroll::Delta(servo_delta.into()), point.into());
-                let app_weak = app_weak.clone();
-                webview.evaluate_javascript(
-                    "(()=>{const h=[...document.querySelectorAll('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]')];if(!h.length)return '';return (h.filter(e=>e.getBoundingClientRect().top<=120).at(-1)||h[0]).id})()",
-                    move |result| {
-                        if let (Some(app), Ok(servo::JSValue::String(id))) =
-                            (app_weak.upgrade(), result)
-                        {
-                            app.global::<WebviewLogic>()
-                                .set_active_heading_id(id.into());
-                        }
-                    },
-                );
             },
         );
+        let adapter_weak = Rc::downgrade(&self.adapter);
+        self.app.global::<WebviewLogic>().on_scroll_to(move |horizontal, fraction| {
+            let adapter = upgrade_adapter(&adapter_weak);
+            let fraction = fraction.clamp(0.0, 1.0);
+            let script = if horizontal {
+                format!("(()=>{{const e=window.__feohHorizontalScroller||document.documentElement;if(e===document.documentElement)window.scrollTo((e.scrollWidth-innerWidth)*{fraction},window.scrollY);else e.scrollLeft=(e.scrollWidth-e.clientWidth)*{fraction}}})()")
+            } else {
+                format!("window.scrollTo(window.scrollX,(document.documentElement.scrollHeight-innerHeight)*{fraction})")
+            };
+            adapter.webview().evaluate_javascript(script, |_| {});
+        });
     }
 
     fn on_buttons(&self) {

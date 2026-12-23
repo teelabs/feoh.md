@@ -22,6 +22,7 @@ export global WebviewLogic {
     callback resize(width: physical-length, height: physical-length);
     callback pointer(event: PointerEvent, x: physical-length, y: physical-length);
     callback scroll(initial_x: physical-length, initial_y: physical-length, delta_x: length, delta_y: length);
+    callback scroll_to(horizontal: bool, fraction: float);
 
     callback back();
     callback forward();
@@ -38,6 +39,15 @@ export global WebviewLogic {
     in-out property <[Heading]> headings: [];
     in-out property <[RecentFile]> recent_files: [];
     in-out property <string> active-heading-id: "";
+    in-out property <int> active-heading-index: 0;
+    in-out property <int> cursor-kind: 0;
+    in-out property <bool> webview-hover: false;
+    in-out property <float> scroll-x: 0;
+    in-out property <float> scroll-y: 0;
+    in-out property <float> scroll-width: 1;
+    in-out property <float> scroll-height: 1;
+    in-out property <float> page-width: 1;
+    in-out property <float> page-height: 1;
     in-out property <string> export_status: "";
     in-out property <bool> export_busy: false;
 
@@ -49,6 +59,46 @@ export global WebviewLogic {
 
     out property <length> mouse_x;
     out property <length> mouse_y;
+}
+
+component DocumentScrollbar inherits Rectangle {
+    in property <bool> horizontal: false;
+    in property <float> position;
+    in property <float> extent: 1;
+    in property <float> page: 1;
+    callback moved(float);
+    property <length> track: root.horizontal ? root.width : root.height;
+    property <float> maximum: max(0, root.extent - root.page);
+    property <length> thumb-size: min(root.track, max(24px, root.track * min(1, root.page / max(1, root.extent))));
+    property <length> thumb-position: root.maximum > 0 ? (root.track - root.thumb-size) * min(1, max(0, root.position / root.maximum)) : 0px;
+    background: Palette.background;
+    Rectangle {
+        x: root.horizontal ? root.thumb-position : 3px;
+        y: root.horizontal ? 3px : root.thumb-position;
+        width: root.horizontal ? root.thumb-size : 6px;
+        height: root.horizontal ? 6px : root.thumb-size;
+        border-radius: 3px;
+        background: Palette.foreground;
+        opacity: root.maximum > 0 ? 0.45 : 0.15;
+    }
+    TouchArea {
+        enabled: root.maximum > 0;
+        mouse-cursor: default;
+        property <length> grab-offset: 0px;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                let p = root.horizontal ? self.mouse-x : self.mouse-y;
+                self.grab-offset = p >= root.thumb-position && p <= root.thumb-position + root.thumb-size ? p - root.thumb-position : root.thumb-size / 2;
+                root.moved(max(0, min(1, (p - self.grab-offset) / max(1px, root.track - root.thumb-size))));
+            }
+        }
+        moved => {
+            if self.pressed {
+                let p = root.horizontal ? self.mouse-x : self.mouse-y;
+                root.moved(max(0, min(1, (p - self.grab-offset) / max(1px, root.track - root.thumb-size))));
+            }
+        }
+    }
 }
 
 export component Webview {
@@ -86,6 +136,10 @@ export component Webview {
         }
 
         TouchArea {
+            width: parent.width - 12px;
+            height: parent.height - 12px;
+            mouse-cursor: WebviewLogic.cursor-kind == 1 ? pointer : WebviewLogic.cursor-kind == 2 ? text : default;
+            changed has-hover => { WebviewLogic.webview-hover = self.has-hover; }
 
             image := Image {
                 source: WebviewLogic.web_content;
@@ -111,5 +165,25 @@ export component Webview {
                 return accept;
             }
         }
+    }
+
+    DocumentScrollbar {
+        x: parent.width - 12px;
+        width: 12px;
+        height: parent.height - 12px;
+        position: WebviewLogic.scroll-y;
+        extent: WebviewLogic.scroll-height;
+        page: WebviewLogic.page-height;
+        moved(fraction) => WebviewLogic.scroll_to(false, fraction);
+    }
+    DocumentScrollbar {
+        y: parent.height - 12px;
+        width: parent.width - 12px;
+        height: 12px;
+        horizontal: true;
+        position: WebviewLogic.scroll-x;
+        extent: WebviewLogic.scroll-width;
+        page: WebviewLogic.page-width;
+        moved(fraction) => WebviewLogic.scroll_to(true, fraction);
     }
 }
