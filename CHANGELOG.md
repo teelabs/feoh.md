@@ -24,8 +24,6 @@ All notable changes to feoh.md are documented here.
 
 ### Changed
 
-- Apply the FeOH.md logo to the application and desktop launcher, and update the repository artwork.
-
 - Add a resource-limited iteration build for Slint/Servo UI work.
 
 - Align Focus Stage controls and affordances, clarify the TOC label, remove the redundant reading-view label, and place the blank footer divider at its top edge.
@@ -57,3 +55,9 @@ All notable changes to feoh.md are documented here.
 - Release the current-document borrow before rerendering after a GTK theme change.
 - Defer the initial file-picker request until the viewer window has been presented.
 - Expand the WebView into the remaining window area so rendered Markdown is visible.
+
+## [0.6.5] - 2026-12-23
+
+### Changed
+
+- Apply the FeOH.md logo to the application and desktop launcher, and update the repository artwork.
