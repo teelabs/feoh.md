@@ -13,7 +13,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 pkg="$work/debian/feoh"
-mkdir -p "$pkg/DEBIAN" "$pkg/usr/bin" "$pkg/usr/lib/feoh" "$pkg/usr/share/applications" "$pkg/usr/share/doc/feoh" "$pkg/usr/share/feoh/examples" "$work/debian" "$output_dir"
+mkdir -p "$pkg/DEBIAN" "$pkg/usr/bin" "$pkg/usr/lib/feoh" "$pkg/usr/share/applications" "$pkg/usr/share/pixmaps" "$pkg/usr/share/doc/feoh" "$pkg/usr/share/feoh/examples" "$work/debian" "$output_dir"
 install -m 755 "$source_dir/feoh-slint-servo" "$pkg/usr/lib/feoh/feoh"
 cat > "$pkg/usr/bin/feoh" <<'EOF'
 #!/bin/sh
@@ -24,6 +24,7 @@ exec /usr/lib/feoh/feoh "$@"
 EOF
 chmod 755 "$pkg/usr/bin/feoh"
 install -m 644 "$root/packaging/feoh.md.desktop" "$pkg/usr/share/applications/feoh.md.desktop"
+install -m 644 "$root/assets/branding/feoh-icon.png" "$pkg/usr/share/pixmaps/feoh.png"
 install -m 644 "$source_dir/examples/markdown-feature-showcase.md" "$source_dir/examples/preview-sample.svg" "$pkg/usr/share/feoh/examples/"
 for notice in LICENSE THIRD_PARTY_NOTICES.md THIRD-PARTY-LICENSES.txt SLINT-ROYALTY-FREE-LICENSE.md MERMAID-TINY-LICENSE.txt MERMAID-TINY-NOTICE.md mermaid-svg-LICENSE.txt; do
   install -m 644 "$source_dir/$notice" "$pkg/usr/share/doc/feoh/$notice"

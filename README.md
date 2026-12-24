@@ -4,7 +4,7 @@
 
 **feoh.md** is a Linux Markdown viewer written in Rust.
 
-[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/5fa335de646b0b0ef22f7dc500810da78354e6df/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev/)
+![FeOH.md Markdown viewer](assets/branding/feoh-viewer.png)
 
 ## Features
 

@@ -452,6 +452,7 @@ export component MyApp inherits Window {
     preferred-width: 1400px;
     preferred-height: 860px;
     title: "FeOH.md — " + root.document-title;
+    icon: @image-url("../../assets/branding/feoh-icon.png");
     background: root.shell-panel;
 
     changed export-menu-request => {
@@ -484,12 +485,10 @@ export component MyApp inherits Window {
                     Rectangle {
                         width: 34px;
                         height: 34px;
-                        border-radius: 8px;
-                        background: root.is-dark ? #203a56 : #e9f2fd;
                         Image {
-                            source: @image-url("icons/brand.svg");
-                            width: 18px;
-                            height: 18px;
+                            source: @image-url("../../assets/branding/feoh-icon.png");
+                            width: 34px;
+                            height: 34px;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }

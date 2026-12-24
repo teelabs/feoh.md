@@ -54,6 +54,9 @@ def main():
             if window is None:
                 raise AssertionError("Reader window did not appear")
             time.sleep(8)
+            icon = window.get_full_property(d.intern_atom("_NET_WM_ICON"), X.AnyPropertyType)
+            if icon is None or len(icon.value) < 3 or not icon.value[0] or not icon.value[1]:
+                raise AssertionError("Application window icon is missing")
             geometry = window.get_geometry()
             if geometry.width < 1300 or geometry.height < 680:
                 raise AssertionError(f"Reader window is too small: {geometry.width}x{geometry.height}")
