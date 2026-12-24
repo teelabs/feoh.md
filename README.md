@@ -21,7 +21,7 @@
 Download the Linux x86_64 Debian package or archive from [GitHub Releases](https://github.com/teelabs/feoh.md/releases). Verify the downloads with `sha256sum -c SHA256SUMS`. To install the Debian package and open a document:
 
 ```sh
-sudo apt install ./feoh_0.6.4_amd64.deb
+sudo apt install ./feoh_0.6.5_amd64.deb
 feoh path/to/document.md
 ```
 
