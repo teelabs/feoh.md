@@ -24,6 +24,8 @@ All notable changes to feoh.md are documented here.
 
 ### Changed
 
+- Apply the FeOH.md logo to the application and desktop launcher, and update the repository artwork.
+
 - Add a resource-limited iteration build for Slint/Servo UI work.
 
 - Align Focus Stage controls and affordances, clarify the TOC label, remove the redundant reading-view label, and place the blank footer divider at its top edge.

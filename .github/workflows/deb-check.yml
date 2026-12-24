@@ -28,6 +28,8 @@ jobs:
           dpkg-deb -x dist/feoh_0.6.4_amd64.deb /tmp/feoh-check
           cmp /tmp/feoh-source/feoh-slint-servo-0.6.4-linux-x86_64/feoh-slint-servo /tmp/feoh-check/usr/lib/feoh/feoh
           grep -Fx 'Exec=feoh %f' /tmp/feoh-check/usr/share/applications/feoh.md.desktop
+          grep -Fx 'Icon=feoh' /tmp/feoh-check/usr/share/applications/feoh.md.desktop
+          cmp assets/branding/feoh-icon.png /tmp/feoh-check/usr/share/pixmaps/feoh.png
       - name: Install and launch on a clean system
         run: packaging/check-deb.sh dist/feoh_0.6.4_amd64.deb
       - uses: actions/upload-artifact@v4

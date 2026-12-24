@@ -120,6 +120,8 @@ jobs:
           dpkg-deb -x "dist/feoh_${version}_amd64.deb" "$RUNNER_TEMP/deb-check"
           cmp "$binary" "$RUNNER_TEMP/deb-check/usr/lib/feoh/feoh"
           grep -Fx 'Exec=feoh %f' "$RUNNER_TEMP/deb-check/usr/share/applications/feoh.md.desktop"
+          grep -Fx 'Icon=feoh' "$RUNNER_TEMP/deb-check/usr/share/applications/feoh.md.desktop"
+          cmp assets/branding/feoh-icon.png "$RUNNER_TEMP/deb-check/usr/share/pixmaps/feoh.png"
       - name: Install and launch the Debian package in a clean system
         run: packaging/check-deb.sh "$(find dist -maxdepth 1 -name 'feoh_*.deb' -print -quit)"
       - name: Upload build artifacts
